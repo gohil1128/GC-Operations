@@ -19,7 +19,7 @@ const PIN = process.env.E2E_SECTION_PIN ?? "4321";
   the component re-seeds its state from the server after each refresh.
 */
 async function setLock(page: import("@playwright/test").Page, locked: boolean) {
-  await page.goto("/settings");
+  await page.goto("/settings/pin-lock");
   await page.waitForLoadState("networkidle");
 
   const group = page.getByRole("group", { name: "Sections to lock" });
@@ -36,7 +36,9 @@ async function setLock(page: import("@playwright/test").Page, locked: boolean) {
       await page.waitForLoadState("networkidle");
     }
     if ((await box.isChecked()) !== locked) {
-      await box.click();
+      // The checkbox is the visually hidden input inside a switch row; its
+      // label sits on top of it, which is what a person taps.
+      await box.setChecked(locked, { force: true });
       await page.waitForTimeout(900); // the action round-trip and router.refresh()
     }
   }

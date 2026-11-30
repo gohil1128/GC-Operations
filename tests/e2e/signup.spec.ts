@@ -38,9 +38,9 @@ test.describe("a new business can sign itself up", () => {
     await page.waitForURL(/\/dashboard/, { timeout: 40_000 });
 
     // Scoped to their OWN business, not the seeded one.
-    await page.goto("/settings");
+    await page.goto("/settings/business");
     await page.waitForLoadState("networkidle");
-    await expect(page.locator("body")).toContainText("Harbourfront Chai");
+    await expect(page.locator("#biz-name")).toHaveValue("Harbourfront Chai");
     // And the timezone came from the browser, not the server.
     await expect(page.locator("#biz-tz")).toHaveValue("America/Vancouver");
 
