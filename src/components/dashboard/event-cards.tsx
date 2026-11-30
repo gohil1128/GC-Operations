@@ -69,11 +69,11 @@ export function EventCards({ events, highlightId }: { events: EventCard[]; highl
                 >
                   <div className="flex items-center gap-2.5">
                     {lit ? (
-                      <span aria-hidden className="grid h-9 min-w-9 shrink-0 place-items-center rounded-xl bg-highlight-foreground px-1 text-[13px] font-bold text-highlight">
+                      <span aria-hidden className="grid h-9 min-w-9 shrink-0 place-items-center rounded-[12px] bg-highlight-foreground px-1 text-[13px] font-bold text-highlight">
                         {eventInitials(e.name)}
                       </span>
                     ) : (
-                      <EventMark name={e.name} size="lg" className="h-9 min-w-9 text-[13px]" />
+                      <EventMark name={e.name} size="lg" className="h-9 min-w-9 rounded-[12px] text-[13px]" />
                     )}
                     <span className="min-w-0 line-clamp-2 break-words text-[13.5px] font-semibold leading-tight" title={e.name}>
                       {e.name}

@@ -112,7 +112,7 @@ export function MobileField({
 /** Shared empty state so every converted screen reads the same. */
 export function MobileEmpty({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bento p-8 text-center text-sm text-muted-foreground lg:hidden">{children}</div>
+    <div className="px-1 py-8 text-center text-sm text-muted-foreground lg:hidden">{children}</div>
   );
 }
 

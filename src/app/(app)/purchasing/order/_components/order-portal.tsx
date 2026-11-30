@@ -138,12 +138,12 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
       {groups.map((g) => (
         <section key={g.name} aria-label={g.name}>
           <h2 className="mb-1 px-1 text-[11px] font-medium tracking-[0.04em] text-muted-foreground/80">{g.name}</h2>
-          <ul className="rounded-3xl bg-card px-3 [&>li+li]:border-t [&>li+li]:border-border-soft/50">
+          <ul className="rounded-3xl bg-card px-4 [&>li+li]:border-t [&>li+li]:border-border-soft/50">
             {g.rows.map((i) => {
               const n = qty[i.ingredientId] ?? 0;
               const low = i.parLevel > 0 && i.onHand < i.parLevel;
               return (
-                <li key={i.ingredientId} className="flex items-center gap-3 py-3">
+                <li key={i.ingredientId} className="flex items-center gap-3 py-3.5">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-medium leading-snug">{i.name}</div>
                     <div className="mt-0.5 truncate text-xs text-muted-foreground">

@@ -45,7 +45,7 @@ const ToastClose = React.forwardRef<
   React.ElementRef<typeof ToastPrimitive.Close>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitive.Close>
 >(({ className, ...props }, ref) => (
-  <ToastPrimitive.Close ref={ref} className={cn("absolute right-1 top-1 rounded-md p-1 opacity-70 transition-opacity hover:opacity-100", className)} toast-close="" {...props}>
+  <ToastPrimitive.Close ref={ref} className={cn("absolute right-1 top-1 rounded-[4px] p-1 opacity-70 transition-opacity hover:opacity-100", className)} toast-close="" {...props}>
     <X className="h-4 w-4" />
   </ToastPrimitive.Close>
 ));

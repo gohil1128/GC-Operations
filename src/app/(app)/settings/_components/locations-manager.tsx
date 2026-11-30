@@ -28,7 +28,7 @@ export function LocationsManager({
       <div className="space-y-2">
         {locations.map((l) => (
           <div key={l.id} className="flex items-start gap-3 rounded-2xl border border-border-soft bg-muted/40 p-3">
-            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-muted text-brand-ink">
+            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-brand-muted text-brand-ink">
               <MapPin className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
