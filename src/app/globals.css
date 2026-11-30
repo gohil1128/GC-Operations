@@ -2342,3 +2342,28 @@
 @media (hover: hover) { .login-card .login-alt button:hover { background: hsl(var(--cream) / 0.16); } }
 .login-card [role="separator"] { color: hsl(var(--cream) / 0.55); }
 .login-card [role="separator"] span { background: hsl(var(--cream) / 0.18); }
+
+/*
+  Phone: edge to edge.
+
+  On a phone the page was a column of rounded cards floating in a cream frame,
+  each one pulled in 16px from the glass. Section cards now run the full width
+  of the screen instead — square, borderless, separated by the ground showing
+  between them — the way a feed is built, so the content, not a frame around
+  it, meets the edges of the display.
+
+  Only the top-level sections do this. A card inside another card keeps its own
+  shape, small tiles that sit side by side in a grid (the Home stat strip) stay
+  tiles, and everything in a dialog or menu is untouched because it lives
+  outside #main.
+*/
+@media (max-width: 639px) {
+  #main :is(.bento, [class*="rounded-bento"], [class*="rounded-3xl"][class*="bg-card"], [class*="rounded-[28px]"][class*="bg-card"]):not(:is(.bento, [class*="rounded-bento"], [class*="rounded-3xl"][class*="bg-card"], [class*="rounded-[28px]"][class*="bg-card"]) *):not(:is([class*="grid-cols-2"], [class*="grid-cols-3"], [class*="grid-cols-4"]) > *) {
+    margin-inline: -1rem;
+    border-radius: 0;
+    border-width: 0;
+    box-shadow: none;
+  }
+  /* Section titles lead: bigger and bolder, like a feed's shelf headings. */
+  #main h2 { font-weight: 700; letter-spacing: -0.02em; }
+}

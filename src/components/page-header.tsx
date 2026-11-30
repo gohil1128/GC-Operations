@@ -47,7 +47,7 @@ export function PageHeader({
           /* font-semibold at 26px, which is v3's display setting. Not lighter:
              the face is loaded at 400-700 and Apple's own guidance rules out
              Thin and Light for anything structural. */
-          className="font-display text-[22px] font-semibold tracking-[-0.02em] sm:text-[26px]"
+          className="font-display text-[24px] font-bold tracking-[-0.025em] sm:text-[26px] sm:font-semibold"
         >
           {title}
         </h1>

@@ -228,7 +228,7 @@ export default async function DashboardPage({
       */}
       <header className="flex flex-col gap-4 pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:pb-2">
         <div className="min-w-0">
-          <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] sm:text-[26px]">
+          <h1 className="font-display text-[24px] font-bold tracking-[-0.025em] sm:text-[26px] sm:font-semibold">
             Good {partOfDay}, {firstName}
           </h1>
           <p className="mt-[3px] hidden text-[13px] text-muted-foreground sm:block">
