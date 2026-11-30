@@ -83,11 +83,11 @@ export function SectionTabs({ hub, role }: { hub: string; role: Role }) {
 
   return (
     <nav aria-label={`${h?.label ?? ""} pages`} className="mx-auto max-w-[1400px] px-4 pt-3 sm:px-6 lg:hidden">
-      <div ref={wrap} className="no-scrollbar relative flex gap-1 overflow-x-auto rounded-full bg-muted p-1">
+      <div ref={wrap} className="no-scrollbar relative flex gap-1 overflow-x-auto">
         {pill && (
           <span
             aria-hidden
-            className={cn("absolute inset-y-1 left-0 rounded-full bg-card shadow-sm", ready && "section-pill")}
+            className={cn("absolute bottom-0 left-0 h-[3px] rounded-full bg-foreground", ready && "section-pill")}
             style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
           />
         )}
@@ -99,8 +99,8 @@ export function SectionTabs({ hub, role }: { hub: string; role: Role }) {
               href={p.href}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "relative z-10 min-h-9 flex-1 whitespace-nowrap rounded-full px-3.5 text-center text-[13px] font-medium leading-9 transition-colors duration-200",
-                on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                "relative z-10 min-h-11 flex-1 whitespace-nowrap px-3.5 pb-1 text-center text-[15px] font-semibold leading-[2.75rem] transition-colors duration-200",
+                on ? "text-foreground" : "text-muted-foreground/80 hover:text-foreground",
               )}
             >
               {p.label}
