@@ -12,6 +12,9 @@ import { LocationSwitcher } from "@/components/shell/location-switcher";
 import { EventSwitcher } from "@/components/shell/event-switcher";
 import { UserMenu } from "@/components/shell/user-menu";
 import { PageTransition } from "@/components/shell/page-transition";
+import { RouteProgress } from "@/components/shell/route-progress";
+import { ExportInterceptor } from "@/components/export-interceptor";
+import { GestureNav } from "@/components/shell/gesture-nav";
 import { MobileTabBar } from "@/components/shell/mobile-tab-bar";
 import { Sidebar } from "@/components/shell/sidebar";
 import { HeaderHeightVar } from "@/components/shell/header-height";
@@ -30,13 +33,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   */
   const me = await currentUser();
   if (!me) redirect("/login");
+  // Asked to join through Google and not yet approved by an owner.
+  if (!me.approved) redirect("/pending");
   if (me.mustChangePassword) redirect("/change-password");
 
   const scope = await getScope();
   const [business, lockedSections, events, activeEvent, openInvoices, uncounted, posImport] =
     await Promise.all([
       prisma.business.findUnique({ where: { id: scope.businessId }, select: { name: true } }),
-      lockedSectionsNow(scope.businessId),
+      lockedSectionsNow(scope.userId),
       listActiveEvents(scope.businessId),
       getActiveEvent(scope.businessId),
       countOpenInvoices(scope.locationId),
@@ -109,6 +114,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </main>
       </div>
 
+      <ExportInterceptor />
+      <RouteProgress />
+      <GestureNav />
       <HeaderHeightVar />
       <MobileTabBar role={scope.role} />
     </div>

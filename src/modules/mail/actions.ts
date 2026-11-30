@@ -5,10 +5,12 @@ import { getScope } from "@/lib/scope";
 import { requireCan } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
 import { requiredOwnedId } from "@/lib/ownership";
+import { todayIsoIn } from "@/lib/date";
+import { addDaysIso, startOfDayInZone } from "@/modules/square/aggregate";
 import { decryptSecret } from "./crypto";
 import { revokeToken } from "./gmail";
 import { createInvoiceFromEmail } from "./log";
-import { scanConnection } from "./pipeline";
+import { pickAttachments, scanConnection } from "./pipeline";
 import { mailClientFor, productionDeps } from "./service";
 import type { Figures } from "./rules";
 
@@ -32,18 +34,31 @@ const refresh = () => {
 
 /* Owners connect and scan; anyone who can handle invoices can review them. */
 
-export async function scanNowAction(): Promise<Reply> {
+/** Scan now. With `isoDay` it reads only mail received that day (business timezone). With `days` (7 or 30) it also catches up that far back; emails already seen are skipped for free. */
+export async function scanNowAction(days?: number, isoDay?: string): Promise<Reply> {
   await requireCan("settings");
   const scope = await getScope();
   const conn = await prisma.mailConnection.findUnique({ where: { businessId: scope.businessId } });
   if (!conn) return fail("Connect Gmail first.");
+  const biz = await prisma.business.findUnique({ where: { id: scope.businessId }, select: { aiScanningEnabled: true } });
+  if (!biz?.aiScanningEnabled) return fail("AI invoice reading is off. Turn it on in Settings → AI invoice reading.");
   if (conn.status !== "ACTIVE") return fail("The connection needs to be reconnected.");
   // A button people can hold down is a bill; once a minute is plenty.
   if (conn.lastScanAt && Date.now() - conn.lastScanAt.getTime() < 60_000) {
     return fail("It just scanned — give it a minute.");
   }
   try {
-    const r = await scanConnection(conn.id, "manual", productionDeps());
+    const sinceDays = days === 7 || days === 30 ? days : undefined;
+    let only: { from: Date; to: Date } | undefined;
+    if (isoDay !== undefined) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDay)) return fail("Pick a day.");
+      const tz = (await prisma.business.findUnique({ where: { id: scope.businessId }, select: { timezone: true } }))?.timezone ?? "UTC";
+      const today = todayIsoIn(tz);
+      if (isoDay > today) return fail("That day has not happened yet.");
+      if (isoDay < addDaysIso(today, -365)) return fail("Pick a day within the last year.");
+      only = { from: startOfDayInZone(isoDay, tz), to: startOfDayInZone(addDaysIso(isoDay, 1), tz) };
+    }
+    const r = await scanConnection(conn.id, "manual", productionDeps(), { sinceDays, only });
     refresh();
     if (!r.ran) return fail(r.note ?? "Nothing ran.");
     if (r.error) return fail(`The scan hit a problem: ${r.error}`);
@@ -114,15 +129,24 @@ export async function approveMailMessageAction(
     return fail("Pick which supplier this is from.");
   }
 
-  // The attachment is fetched again now rather than stored: nothing from the
-  // mailbox sits in the database any longer than it has to.
-  let attachment: { mimeType: string; data: Buffer } | null = null;
+  // The documents are fetched again now rather than stored: nothing from the
+  // mailbox sits in the database any longer than it has to. Every page the
+  // scan would have kept is fetched, not only the first, and the email is
+  // read afresh because Gmail does not promise an attachment id stays valid.
+  let attachments: { mimeType: string; data: Buffer; name?: string }[] = [];
   let attachmentDropped: string | null = null;
   if (x.attachmentId && x.attachmentMime) {
     try {
       const mail = await mailClientFor(msg.connection);
-      attachment = { mimeType: x.attachmentMime, data: await mail.attachment(msg.gmailId, x.attachmentId) };
+      const item = await mail.get(msg.gmailId);
+      for (const f of pickAttachments(item)) {
+        attachments.push({ mimeType: f.mimeType, data: await mail.attachment(item.id, f.attachmentId), name: f.filename });
+      }
+      if (attachments.length === 0) {
+        attachments = [{ mimeType: x.attachmentMime, data: await mail.attachment(msg.gmailId, x.attachmentId) }];
+      }
     } catch {
+      attachments = [];
       attachmentDropped = "The attachment could not be fetched again — open the email.";
     }
   }
@@ -133,7 +157,7 @@ export async function approveMailMessageAction(
     invoiceNumber: x.invoiceNumber ?? null, gmailId: msg.gmailId,
     invoiceDate: new Date(`${x.invoiceDate}T00:00:00.000Z`), receivedAt: msg.receivedAt,
     dateFromEmail: Boolean(x.dateFromEmail), figures: x.figures,
-    fromAddress: msg.fromAddress, subject: msg.subject, attachment, attachmentDropped,
+    fromAddress: msg.fromAddress, subject: msg.subject, attachment: null, attachments, attachmentDropped,
     reviewedBy: scope.userId,
   });
   if (!made.ok) {

@@ -1,4 +1,5 @@
 "use client";
+import { EventMark } from "@/components/event-mark";
 import * as React from "react";
 import { formatMoney } from "@/lib/money";
 import { useRouter } from "next/navigation";
@@ -98,7 +99,7 @@ export function SquareItemSummaryImporter({
   const selectedEvent = events.find((e) => e.id === eventId);
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-3">
+    <form onSubmit={onSubmit} className="grid min-w-0 gap-3 [&>*]:min-w-0">
       <div className="grid gap-1.5">
         <Label htmlFor="sis-file">CSV file</Label>
         <input
@@ -140,7 +141,7 @@ export function SquareItemSummaryImporter({
               {events.map((e) => (
                 <SelectItem key={e.id} value={e.id}>
                   <span className="inline-flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full ring-1 ring-inset ring-foreground/25" style={{ backgroundColor: e.color ?? "hsl(var(--muted-foreground))" }} />
+                    <EventMark name={e.name} size="xs" />
                     {e.name}
                   </span>
                 </SelectItem>

@@ -65,12 +65,26 @@ const empty = (connectionId: string): ScanResult => ({
   connectionId, ran: false, listed: 0, triaged: 0, logged: 0, queued: 0, skipped: 0, failed: 0, partial: false,
 });
 
+/*
+  A failure that is the service's or the account's, not this one email's: a
+  revoked or unpaid key, a retired model, rate limiting, an outage. Treating
+  these as "this email failed" marked every bill in the inbox failed and then
+  moved the scan forward past them, so they were never read. They stop the run
+  instead, and the scan's place stays where it was.
+*/
+function isSystemic(e: unknown) {
+  const status = (e as { status?: number } | null)?.status;
+  return typeof status === "number" && (status === 401 || status === 402 || status === 403 || status === 404 || status === 429 || status >= 500);
+}
+
 const brief = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, 200);
 
 export async function scanConnection(
   connectionId: string,
   trigger: "cron" | "manual",
   deps: ScanDeps,
+  /** Look back this many days from now instead of from where the last scan finished (a manual catch-up). */
+  opts: { sinceDays?: number; /** Only mail received in this window (one day); the regular scan's place is left alone. */ only?: { from: Date; to: Date } } = {},
 ): Promise<ScanResult> {
   const { db, extractor } = deps;
   const now = deps.now ?? (() => new Date());
@@ -126,10 +140,14 @@ export async function scanConnection(
   }
 
   try {
-    const windowStart = new Date(connection.scannedThrough.getTime() - OVERLAP_HOURS * 3_600_000);
+    const windowStart = opts.sinceDays
+      ? new Date(startedAt.getTime() - opts.sinceDays * 86_400_000)
+      : new Date(connection.scannedThrough.getTime() - OVERLAP_HOURS * 3_600_000);
     // A connection left idle for weeks does not go back and read all of it.
     const floor = new Date(startedAt.getTime() - MAX_LOOKBACK_DAYS * 86_400_000);
-    const ids = (await mail.listIds(buildScanQuery(windowStart > floor ? windowStart : floor), 500)).reverse();
+    const ids = (
+      await mail.listIds(opts.only ? buildScanQuery(opts.only.from, opts.only.to) : buildScanQuery(windowStart > floor ? windowStart : floor), 500)
+    ).reverse();
     result.listed = ids.length;
 
     const seen = await db.mailMessage.findMany({
@@ -155,6 +173,7 @@ export async function scanConnection(
     ).map((s) => ({ id: s.id, name: s.name, email: s.email, senders: s.mailSenders.map((x) => x.address) }));
 
     let cursor: Date | null = null;
+    let systemicError: string | null = null;
     let exhausted = false;
     let handled = 0;
     for (const id of todo) {
@@ -173,6 +192,13 @@ export async function scanConnection(
         cursor = outcome.receivedAt;
       } catch (e) {
         if (e instanceof GmailAuthError) throw e;
+        if (isSystemic(e)) {
+          // Put the email back as if it had not been looked at, and stop.
+          if (seenById.has(id)) await db.mailMessage.update({ where: { id: claimed }, data: { status: "FAILED", reason: brief(e) } });
+          else await db.mailMessage.delete({ where: { id: claimed } }).catch(() => {});
+          systemicError = `The reading service refused the request (${brief(e)}). Nothing was lost: these emails will be read once it works again.`;
+          break;
+        }
         result.failed++;
         await db.mailMessage.update({
           where: { id: claimed },
@@ -187,7 +213,9 @@ export async function scanConnection(
     await db.mailMessage.deleteMany({
       where: { connectionId, status: "SKIPPED", createdAt: { lt: new Date(startedAt.getTime() - SKIPPED_RETENTION_DAYS * 86_400_000) } },
     });
-    return finish({}, result.partial ? (cursor ?? undefined) : startedAt);
+    if (systemicError) return finish({ error: systemicError }, undefined);
+    // A one-day scan never moves the regular scan's place.
+    return finish({}, opts.only ? undefined : result.partial ? (cursor ?? undefined) : startedAt);
   } catch (e) {
     if (e instanceof GmailAuthError) await markReconnect(db, connectionId);
     return finish({ error: brief(e) });
@@ -367,7 +395,8 @@ async function processOne(a: {
     supplierId: sender.supplierId, mailMessageId: a.rowId, invoiceNumber: assessed.invoiceNumber, gmailId: item.id,
     invoiceDate: assessed.invoiceDate, receivedAt: item.receivedAt, dateFromEmail: assessed.dateFromEmail,
     figures: assessed.figures as Figures, fromAddress: item.fromAddress, subject: item.subject,
-    attachment: files[0] ? { mimeType: files[0].mimeType, data: files[0].data } : null,
+    attachment: null,
+    attachments: files.map((f) => ({ mimeType: f.mimeType, data: f.data, name: f.filename })),
   });
   if (!made.ok) {
     await db.mailMessage.update({

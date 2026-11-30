@@ -1,4 +1,5 @@
 "use client";
+import { EventMark } from "@/components/event-mark";
 import * as React from "react";
 import Link from "next/link";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
@@ -27,15 +28,29 @@ export function EventControl({
   activeKey,
   activeLabel,
   basePath,
+  prefix,
 }: {
   events: EventOption[];
   activeKey: string;
   activeLabel: string;
   basePath: string;
+  /** Inline form: sits in a card's label line ("Net sales · All events ▾") instead of a pill of its own. */
+  prefix?: string;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
+        {prefix ? (
+          <button
+            type="button"
+            className="-mx-1.5 -my-1 inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-1 text-[12.5px] text-muted-foreground hover:bg-foreground/[0.05]"
+          >
+            <span className="shrink-0">{prefix} ·</span>
+            <span className="min-w-0 truncate font-semibold text-foreground">{activeLabel}</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+            <span className="sr-only">Change which event this screen shows</span>
+          </button>
+        ) : (
         <button
           type="button"
           className="glass-pill touch-target inline-flex max-w-[15rem] items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-secondary-foreground"
@@ -45,8 +60,9 @@ export function EventControl({
           <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
           <span className="sr-only">Change which event this screen shows</span>
         </button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-[60vh] w-64 overflow-y-auto">
+      <DropdownMenuContent align={prefix ? "start" : "end"} className="max-h-[60vh] w-64 overflow-y-auto">
         <DropdownMenuLabel className="normal-case tracking-normal">Show</DropdownMenuLabel>
         <Row href={`${basePath}?event=all`} eventId={null} label="All events" active={activeKey === "all"} />
         {events.length > 0 && <DropdownMenuSeparator />}
@@ -110,13 +126,9 @@ function Row({
         className="gap-2"
       >
         {color !== undefined ? (
-          <span
-            aria-hidden
-            className="h-2 w-2 shrink-0 rounded-[2px] ring-1 ring-inset ring-foreground/25"
-            style={{ background: color ?? "hsl(var(--ink-400))" }}
-          />
+          <EventMark name={label} size="xs" />
         ) : (
-          <span aria-hidden className="h-2 w-2 shrink-0" />
+          <span aria-hidden className="h-[18px] w-[18px] shrink-0" />
         )}
         <span className={cn("min-w-0 flex-1 truncate", active && "font-semibold")}>{label}</span>
         {active && <Check className="h-3.5 w-3.5 shrink-0 text-brand-ink" aria-hidden />}

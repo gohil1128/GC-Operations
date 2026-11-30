@@ -1,3 +1,4 @@
+import { EventMark } from "@/components/event-mark";
 import Link from "next/link";
 import { Plus, Download, CheckCircle2, AlertTriangle } from "lucide-react";
 import { requireCapability } from "@/lib/scope";
@@ -10,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TableOnDesktop, MobileList, MobileRow, MobileField, MobileEmpty } from "@/components/mobile-list";
+import { can } from "@/lib/permissions";
+import { DeleteCloseRowButton } from "./_components/delete-close-button";
 import { formatMoney } from "@/lib/money";
 import { fmtDate } from "@/lib/date";
 
@@ -25,6 +28,7 @@ const PAYOUT_ROWS = 50;
 
 export default async function CashPage() {
   const scope = await requireCapability("cash");
+  const canVerify = can(scope.role, "cashVerify");
   const activeEvent = await getActiveEvent(scope.businessId);
   /*
     The summary band reads across every event, all the way back; the table
@@ -54,7 +58,7 @@ export default async function CashPage() {
         description={`${position.closes} close${position.closes === 1 ? "" : "s"} recorded · ${closes.length} in the last 30 days`}
         actions={
           <>
-            <Button asChild variant="outline" size="sm"><a href="/api/exports/cash"><Download className="h-3.5 w-3.5" /> CSV</a></Button>
+            <Button asChild variant="outline" size="sm" className="max-sm:h-10 max-sm:w-10 max-sm:rounded-full max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground"><a href="/api/exports/cash" aria-label="Download CSV"><Download className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="max-sm:sr-only">CSV</span></a></Button>
             <Button asChild size="sm"><Link href="/cash/new"><Plus className="h-3.5 w-3.5" /> New close</Link></Button>
           </>
         }
@@ -144,6 +148,7 @@ export default async function CashPage() {
                 <TableHead className="text-right">Over/Short</TableHead>
                 <TableHead>Verified</TableHead>
                 <TableHead className="text-right">Flag</TableHead>
+                <TableHead className="w-12"><span className="sr-only">Delete</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -159,7 +164,7 @@ export default async function CashPage() {
                     <TableCell>
                       {c.event ? (
                         <span className="inline-flex items-center gap-1.5 text-xs">
-                          <span className="h-2 w-2 rounded-full ring-1 ring-inset ring-foreground/25" style={{ backgroundColor: c.event.color ?? "hsl(var(--muted-foreground))" }} />
+                          <EventMark name={c.event.name} size="xs" />
                           {c.event.name}
                         </span>
                       ) : <span className="text-muted-foreground text-xs">—</span>}
@@ -180,11 +185,14 @@ export default async function CashPage() {
                       ) : <span className="text-muted-foreground text-xs">—</span>}
                     </TableCell>
                     <TableCell className="text-right">{flagged ? <Badge variant="danger">Over $20</Badge> : <Badge variant="muted">OK</Badge>}</TableCell>
+                    <TableCell className="text-right">
+                      <DeleteCloseRowButton closeId={c.id} dateLabel={dateStr} verified={Boolean(c.verifiedBy)} canVerify={canVerify} compact />
+                    </TableCell>
                   </TableRow>
                 );
               })}
               {closes.length === 0 && (
-                <TableRow><TableCell colSpan={9} className="text-center text-sm text-muted-foreground py-8">No closes recorded yet.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={11} className="text-center text-sm text-muted-foreground py-8">No closes recorded yet.</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
@@ -204,6 +212,9 @@ export default async function CashPage() {
                   <span className={c.overShortCents < 0 ? "text-destructive" : c.overShortCents > 0 ? "text-warning" : "text-success"}>
                     {formatMoney(c.overShortCents, { signed: true })}
                   </span>
+                }
+                actions={
+                  <DeleteCloseRowButton closeId={c.id} dateLabel={dateStr} verified={Boolean(c.verifiedBy)} canVerify={canVerify} />
                 }
                 badges={
                   <>
@@ -227,7 +238,7 @@ export default async function CashPage() {
                   value={
                     c.event ? (
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-2 shrink-0 rounded-full ring-1 ring-inset ring-foreground/25" style={{ backgroundColor: c.event.color ?? "hsl(var(--muted-foreground))" }} />
+                        <EventMark name={c.event.name} size="xs" />
                         {c.event.name}
                       </span>
                     ) : "—"
@@ -243,7 +254,7 @@ export default async function CashPage() {
             them is that anyone can see what left the drawer without having to
             open each day's entry one at a time. */}
         <div className="bento">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border-soft px-4 py-3 sm:px-5">
             <h2 className="text-sm font-semibold">
               Payouts
               <span className="ml-2 text-2xs font-normal text-muted-foreground">
@@ -273,7 +284,7 @@ export default async function CashPage() {
             exact.
           */}
           {position.paidOutByKind.length > 1 && (
-            <div className="flex flex-wrap gap-x-5 gap-y-1.5 border-b border-border px-4 py-2.5 text-2xs text-muted-foreground sm:px-5">
+            <div className="flex flex-wrap gap-x-5 gap-y-1.5 border-b border-border-soft px-4 py-2.5 text-2xs text-muted-foreground sm:px-5">
               {position.paidOutByKind.map((k) => (
                 <span key={k.kind}>
                   {payoutKindLabel(k.kind)}{" "}

@@ -40,8 +40,10 @@ export function StickyHeader({ children }: { children: React.ReactNode }) {
       <header
         data-stuck={stuck}
         className={cn(
-          "sticky top-0 z-30 pt-safe transition-colors duration-150",
-          stuck ? "border-b border-border-soft bg-page-top" : "border-b border-transparent",
+          // No bar at all: once content is under it, a frosted fade (see
+          // .header-fade in globals.css) blurs what scrolls beneath and melts
+          // away toward the page instead of a solid bar.
+          "header-fade sticky top-0 z-30 pt-safe",
         )}
       >
         {children}

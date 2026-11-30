@@ -1,11 +1,13 @@
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { RunHistory } from "@/components/run-history";
 import { Mail, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fmtDate } from "@/lib/date";
 import { formatMoney } from "@/lib/money";
 import { getMailOverview } from "@/modules/mail/queries";
-import { missingConfig } from "@/modules/mail/service";
+import { missingConfig, missingConnectConfig } from "@/modules/mail/service";
 import { DisconnectButton, ReviewActions, ScanNowButton } from "./email-invoices-client";
 
 /*
@@ -38,12 +40,21 @@ const since = (d: Date | null) => {
 export async function EmailInvoicesCard({
   businessId, flash, canReview,
 }: { businessId: string; flash?: string; canReview: boolean }) {
-  const overview = await getMailOverview(businessId);
+  const [overview, biz] = await Promise.all([
+    getMailOverview(businessId),
+    prisma.business.findUnique({ where: { id: businessId }, select: { aiScanningEnabled: true } }),
+  ]);
+  const aiOff = biz?.aiScanningEnabled === false;
+  const scanRuns = overview
+    ? await prisma.mailScanRun.findMany({ where: { connectionId: overview.conn.id }, orderBy: { startedAt: "desc" }, take: 10 })
+    : [];
   const missing = missingConfig();
+  // Connect only needs Google and the token key; the AI key is needed to scan.
+  const cannotConnect = missingConnectConfig().length > 0;
   const note = flash ? FLASH[flash] : undefined;
 
   return (
-    <Card className="lg:col-span-2">
+    <Card id="email-invoices" data-settings-section className="lg:col-span-2">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           <Mail className="h-4 w-4" aria-hidden /> Email invoices
@@ -68,9 +79,16 @@ export async function EmailInvoicesCard({
           </p>
         )}
 
+        {aiOff && (
+          <p role="status" className="rounded-2xl border border-warning-border bg-warning-muted px-4 py-3 text-sm text-warning-ink">
+            AI invoice reading is off, so nothing is being scanned.{" "}
+            <Link href="/settings/ai" className="font-semibold underline underline-offset-2">Turn it on</Link>
+          </p>
+        )}
+
         {missing.length > 0 && (
           <div className="rounded-2xl border border-warning-border bg-warning-muted px-4 py-3 text-sm text-warning-ink">
-            <p className="font-semibold">Not set up yet</p>
+            <p className="font-semibold">{cannotConnect ? "Not set up yet" : "Connecting works — scanning needs one more setting"}</p>
             <p className="mt-1">
               These are missing from the app&apos;s settings in Vercel: <span className="font-mono text-xs">{missing.join(", ")}</span>.
               The step-by-step is in <span className="font-mono text-xs">docs/EMAIL-INVOICES.md</span>.
@@ -92,8 +110,8 @@ export async function EmailInvoicesCard({
               {/* A real navigation, not a client-side link: it leaves for Google. */}
               <a
                 href="/api/mail/google/connect"
-                aria-disabled={missing.length > 0}
-                className={`lg-press inline-flex h-11 items-center rounded-full bg-highlight px-6 text-[0.95rem] font-medium text-highlight-foreground ${missing.length > 0 ? "pointer-events-none opacity-50" : ""}`}
+                aria-disabled={cannotConnect}
+                className={`lg-press inline-flex h-12 items-center rounded-full bg-highlight px-6 text-[0.95rem] font-medium text-highlight-foreground ${cannotConnect ? "pointer-events-none opacity-50" : ""}`}
               >
                 Connect Gmail
               </a>
@@ -170,12 +188,24 @@ export async function EmailInvoicesCard({
               )}
             </section>
 
+            <RunHistory
+              title="Scan history"
+              empty="No scans yet. Press Scan now."
+              runs={scanRuns.map((r) => ({
+                id: r.id, at: r.startedAt, trigger: r.trigger, partial: r.partial,
+                error: r.error,
+                summary: r.finishedAt
+                  ? `${r.listed} email${r.listed === 1 ? "" : "s"} looked at · ${r.logged} logged · ${r.queued} to review · ${r.skipped} not invoices${r.failed ? ` · ${r.failed} failed` : ""}`
+                  : "Running…",
+              }))}
+            />
+
             {overview.activity.length > 0 && (
               <section aria-labelledby="mail-activity">
                 <h3 id="mail-activity" className="text-sm font-semibold">Recently</h3>
-                <ul className="mt-2 divide-y divide-border-soft text-sm">
+                <ul className="mt-2 grid gap-2 text-sm">
                   {overview.activity.map((a) => (
-                    <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5">
+                    <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 rounded-2xl border border-border-soft bg-muted/40 px-3.5 py-2.5">
                       <span className="min-w-0 break-words">
                         {a.status === "LOGGED" && a.invoiceId ? (
                           <Link href={`/purchasing/invoices/${a.invoiceId}`} className="font-medium underline-offset-2 hover:underline">

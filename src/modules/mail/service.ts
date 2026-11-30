@@ -18,16 +18,25 @@ export async function mailClientFor(connection: MailConnection): Promise<MailCli
   return createGmailClient(access);
 }
 
-/** What has to be set for scanning to work, as names a person can act on. */
-export function missingConfig(): string[] {
+/**
+ * What has to be set to CONNECT a mailbox. The Anthropic key is not on this
+ * list on purpose: signing in to Google needs none of it, and counting it here
+ * greyed out Connect Gmail for someone who had set up Google correctly and
+ * simply had not added the AI key yet.
+ */
+export function missingConnectConfig(): string[] {
   const need: [string, string | undefined][] = [
     ["GOOGLE_CLIENT_ID", process.env.GOOGLE_CLIENT_ID],
     ["GOOGLE_CLIENT_SECRET", process.env.GOOGLE_CLIENT_SECRET],
     ["GOOGLE_REDIRECT_URI", process.env.GOOGLE_REDIRECT_URI],
     ["MAIL_TOKEN_KEY", process.env.MAIL_TOKEN_KEY],
-    ["ANTHROPIC_API_KEY", process.env.ANTHROPIC_API_KEY],
   ];
   return need.filter(([, v]) => !v).map(([k]) => k);
+}
+
+/** What has to be set for scanning to work: everything to connect, plus the AI key. */
+export function missingConfig(): string[] {
+  return [...missingConnectConfig(), ...(process.env.ANTHROPIC_API_KEY ? [] : ["ANTHROPIC_API_KEY"])];
 }
 
 export function productionDeps(): ScanDeps {
@@ -39,7 +48,13 @@ export function productionDeps(): ScanDeps {
 /** Every active mailbox, one after another — they share one time budget's worth of patience. */
 export async function scanAll(trigger: "cron" | "manual"): Promise<ScanResult[]> {
   const deps = productionDeps();
-  const connections = await prisma.mailConnection.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
+  // Businesses that have switched AI reading off are skipped before anything is
+  // fetched, so none of their email reaches Anthropic.
+  const off = await prisma.business.findMany({ where: { aiScanningEnabled: false }, select: { id: true } });
+  const connections = await prisma.mailConnection.findMany({
+    where: { status: "ACTIVE", businessId: { notIn: off.map((b) => b.id) } },
+    select: { id: true },
+  });
   const out: ScanResult[] = [];
   for (const c of connections) out.push(await scanConnection(c.id, trigger, deps));
   return out;

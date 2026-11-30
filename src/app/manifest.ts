@@ -23,16 +23,16 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "any",
     // The dark base, because that is what the app opens into now. A cream
     // splash would flash bright for a moment before every launch.
-    background_color: "#2B1B12",
-    theme_color: "#2B1B12",
+    background_color: "#20130E",
+    theme_color: "#3C2116",
     categories: ["business", "productivity", "finance"],
     // Real square assets on the cream plate. Previously all three entries
     // pointed at one 300x290 transparent PNG, so the declared sizes were false
     // and the maskable variant overflowed Android's safe zone.
     icons: [
-      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icon-192.png?v=2", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png?v=2", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon-maskable-512.png?v=2", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
       { name: "New invoice", short_name: "Invoice", url: "/purchasing/invoices/new" },

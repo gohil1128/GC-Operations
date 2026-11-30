@@ -127,6 +127,22 @@ describe("a clean invoice from a known supplier", () => {
     expect(m).toMatchObject({ status: "LOGGED", invoiceId: inv.id });
   });
 
+  it("keeps every attachment, not just the first, reading a mislabelled PDF by its bytes", async () => {
+    const h = harness([email("m9", {
+      attachments: [
+        { attachmentId: "m9-a", filename: "page1.pdf", mimeType: "application/pdf", size: PDF.length },
+        { attachmentId: "m9-b", filename: "page2.pdf", mimeType: "application/octet-stream", size: PDF.length },
+      ],
+    })]);
+    await scan(h.deps);
+    const [inv] = await invoices();
+    expect(inv.imageDataUrl).toMatch(/^data:application\/pdf;base64,/);
+    const extra = await db.invoiceAttachment.findMany({ where: { invoiceId: inv.id } });
+    expect(extra).toHaveLength(1);
+    expect(extra[0].dataUrl).toMatch(/^data:application\/pdf;base64,/);
+    expect(extra[0].name).toBe("page2.pdf");
+  });
+
   it("leaves inventory untouched", async () => {
     const before = await db.inventoryMovement.count({ where: { locationId: ids.locationId } });
     await scan(harness([email("m1")]).deps);
@@ -429,5 +445,55 @@ describe("approving a held invoice", () => {
     const inv = (await invoices()).find((i) => i.invoiceNumber === "BIG")!;
     expect(inv.imageDataUrl).toBeNull();
     expect(inv.internalMemo).toMatch(/not kept/);
+  });
+});
+
+describe("one day on its own", () => {
+  it("asks Gmail for that window only and does not move the regular scan's place", async () => {
+    const h = harness([email("d1", { subject: "Hello day", receivedAt: new Date(Date.now() - 20 * 86_400_000) })], {
+      "Hello day": { triage: { kind: "other", reason: "x" } as Triage },
+    });
+    let asked = "";
+    const inner = h.deps.mailFor;
+    h.deps.mailFor = async (c) => {
+      const m = await inner(c);
+      return { ...m, listIds: async (q: string, max: number) => { asked = q; return m.listIds(q, max); } };
+    };
+    const before = (await db.mailConnection.findUniqueOrThrow({ where: { id: ids.connectionId } })).scannedThrough;
+    const from = new Date(Date.now() - 21 * 86_400_000), to = new Date(Date.now() - 20 * 86_400_000 + 1000);
+
+    const r = await scanConnection(ids.connectionId, "manual", h.deps, { only: { from, to } });
+
+    expect(r).toMatchObject({ ran: true, listed: 1, skipped: 1 });
+    expect(asked).toContain(`after:${Math.floor(from.getTime() / 1000)}`);
+    expect(asked).toContain(`before:${Math.floor(to.getTime() / 1000)}`);
+    const after = (await db.mailConnection.findUniqueOrThrow({ where: { id: ids.connectionId } })).scannedThrough;
+    expect(after.getTime()).toBe(before.getTime());
+  });
+});
+
+describe("when the reading service itself is refusing", () => {
+  it("stops, loses nothing and does not move the scan's place — instead of marking every bill failed", async () => {
+    const items = [email("s1", { subject: "Bill A" }), email("s2", { subject: "Bill B" })];
+    const refused = Object.assign(new Error("credit balance is too low"), { status: 402 });
+    const h = harness(items, { "Bill A": { triage: refused }, "Bill B": { triage: refused } });
+    const before = (await db.mailConnection.findUniqueOrThrow({ where: { id: ids.connectionId } })).scannedThrough;
+
+    const r = await scan(h.deps);
+
+    expect(r.error).toMatch(/refused the request/);
+    expect(r.failed).toBe(0);
+    expect(h.calls.triage).toBe(1); // it did not go on to try the second
+    expect(await db.mailMessage.count({ where: { connectionId: ids.connectionId } })).toBe(0);
+    const after = (await db.mailConnection.findUniqueOrThrow({ where: { id: ids.connectionId } })).scannedThrough;
+    expect(after.getTime()).toBe(before.getTime());
+  });
+
+  it("still treats an ordinary one-email failure as that email's alone", async () => {
+    const items = [email("t1", { subject: "Bad" }), email("t2", { subject: "Good" })];
+    const h = harness(items, { Bad: { triage: new Error("odd file") } });
+    const r = await scan(h.deps);
+    expect(r.failed).toBe(1);
+    expect(r.error).toBeUndefined();
   });
 });

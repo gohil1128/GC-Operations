@@ -37,13 +37,55 @@ const Note = ({ reply }: { reply: Reply | null }) => (
   </p>
 );
 
+/* Scan now, with how far back to look: since the last scan, or a catch-up over the last week or month. */
 export function ScanNowButton() {
   const { pending, reply, run } = useAction();
+  const [range, setRange] = React.useState("0");
+  const [day, setDay] = React.useState("");
+  const oneDay = range === "day";
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <Button size="sm" disabled={pending} onClick={() => run(scanNowAction)}>
-        {pending ? "Scanning…" : "Scan now"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="sr-only" htmlFor="scan-range">How far back to scan</label>
+        <select
+          id="scan-range"
+          value={range}
+          onChange={(e) => setRange(e.target.value)}
+          className="select-native h-9"
+        >
+          <option value="0">Since last scan</option>
+          <option value="7">Last week</option>
+          <option value="30">Last month</option>
+          <option value="day">A single day…</option>
+        </select>
+        {oneDay && (
+          <>
+            <label className="sr-only" htmlFor="scan-day">Day to scan</label>
+            <input
+              id="scan-day" type="date" value={day} max={new Date().toISOString().slice(0, 10)}
+              onChange={(e) => setDay(e.target.value)}
+              className="h-9 min-w-0 rounded-full border-0 bg-muted/60 px-3 text-[13px]"
+            />
+          </>
+        )}
+        <Button
+          size="sm"
+          disabled={pending || (oneDay && !day)}
+          onClick={() => run(() => (oneDay ? scanNowAction(undefined, day) : scanNowAction(Number(range) || undefined)))}
+        >
+          {pending ? "Scanning…" : oneDay ? "Scan that day" : "Scan now"}
+        </Button>
+      </div>
+      {oneDay && (
+        <p className="text-2xs text-muted-foreground">
+          Reads only the emails received that day. Emails already read are skipped.
+        </p>
+      )}
+      {range !== "0" && !oneDay && (
+        <p className="text-2xs text-muted-foreground">
+          Emails already read are skipped. A big catch-up reads {40} at a time, so press again if it says there is more to do.
+        </p>
+      )}
       <Note reply={reply} />
     </div>
   );
@@ -95,7 +137,7 @@ export function ReviewActions({
             id={`sup-${id}`}
             value={supplierId}
             onChange={(e) => setSupplierId(e.target.value)}
-            className="h-11 min-w-0 max-w-full rounded-full border border-input bg-card px-4 text-sm"
+            className="select-native h-11"
           >
             <option value="">Which supplier is this?</option>
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

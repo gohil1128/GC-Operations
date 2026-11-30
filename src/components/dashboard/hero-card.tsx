@@ -1,9 +1,9 @@
+import type * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Wallet, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtDate } from "@/lib/date";
 import { formatMoney } from "@/lib/money";
-import { CountUp } from "@/components/count-up";
 
 /*
   The Overview's hero: the reference's top slab, carrying this business's
@@ -21,11 +21,21 @@ import { CountUp } from "@/components/count-up";
   is the question the chart is actually asked: "how did last night go".
 */
 
+// $1.2k, $845, $12k: short enough to sit over a bar.
+function compact(cents: number) {
+  const d = cents / 100;
+  if (d >= 10000) return `$${Math.round(d / 1000)}k`;
+  if (d >= 1000) return `$${(d / 1000).toFixed(1)}k`;
+  return `$${Math.round(d)}`;
+}
+
 export type TradingDay = { businessDate: Date; netSalesCents: number };
 
 export function HeroCard({
   figure,
   figureLabel,
+  labelSlot,
+  syncSlot,
   delta,
   days,
   canCloseDrawer,
@@ -33,6 +43,10 @@ export function HeroCard({
 }: {
   figure: string;
   figureLabel: string;
+  /** Replaces the plain label, e.g. with the event picker. */
+  labelSlot?: React.ReactNode;
+  /** A sync button, shown beside the report link when something is connected. */
+  syncSlot?: React.ReactNode;
   delta: { text: string; up: boolean } | null;
   days: TradingDay[];
   canCloseDrawer: boolean;
@@ -40,6 +54,8 @@ export function HeroCard({
 }) {
   const max = Math.max(1, ...days.map((d) => d.netSalesCents));
   const last = days.length - 1;
+  const best = Math.max(0, ...days.map((d) => d.netSalesCents));
+  const avg = days.length ? Math.round(days.reduce((a, d) => a + d.netSalesCents, 0) / days.length) : 0;
 
   return (
     <section className="rounded-[28px] bg-card p-5 sm:p-6" aria-label="Sales at a glance">
@@ -48,9 +64,9 @@ export function HeroCard({
           <Wallet className="h-5 w-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[12.5px] text-muted-foreground">{figureLabel}</div>
+          {labelSlot ?? <div className="text-[12.5px] text-muted-foreground">{figureLabel}</div>}
           <div className="display-num mt-0.5 truncate text-[34px] font-medium leading-tight tracking-[-0.025em] tabular-nums sm:text-[40px]">
-            <CountUp value={figure} />
+            {figure}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
             {delta ? (
@@ -65,6 +81,7 @@ export function HeroCard({
             )}
           </div>
         </div>
+        {syncSlot}
         <Link
           href="/reports"
           aria-label="Open the full profit and loss report"
@@ -78,38 +95,57 @@ export function HeroCard({
         <figure className="mt-6">
           {/* The bars are a picture of the list below, which is what a screen
               reader gets instead. */}
-          <div aria-hidden className="flex h-36 items-end justify-between gap-2 sm:gap-3">
-            {days.map((d, i) => (
-              <div key={d.businessDate.toISOString()} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
-                <div
-                  className={cn(
-                    "bar-grow w-full max-w-[28px] rounded-full",
-                    i === last ? "bg-highlight" : "bg-foreground/85",
-                  )}
-                  // Never fully flat: a night that took money should not draw
-                  // as the same nothing as a night that did not happen.
-                  // Staggered 30ms left to right, oldest night first.
-                  style={{
-                    height: `${Math.max(6, (d.netSalesCents / max) * 100)}%`,
-                    animationDelay: `${120 + i * 30}ms`,
-                  }}
-                />
-              </div>
-            ))}
+          <div aria-hidden className="relative">
+            {/* Gridlines: quarter marks as hairlines across the plot, with the baseline solid. */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[146px]">
+              {[25, 50, 75, 100].map((g) => (
+                <div key={g} className="absolute inset-x-0 border-t border-foreground/[0.07]" style={{ bottom: `${g}%` }} />
+              ))}
+            </div>
+            {/* The average, as a dashed line across every column. */}
+            <div
+              className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-foreground/35"
+              style={{ bottom: `${(avg / max) * 146}px` }}
+            />
+            <div className="flex h-[168px] items-end justify-between gap-2.5 sm:gap-3">
+              {days.map((d, i) => (
+                <div key={d.businessDate.toISOString()} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+                  <span className={cn("num mb-1.5 text-[10.5px] font-semibold leading-none tabular-nums", i === last ? "text-foreground" : "text-muted-foreground")}>
+                    {compact(d.netSalesCents)}
+                  </span>
+                  <div className="relative flex h-[146px] w-full max-w-[34px] items-end">
+                    {/* Flat, square-topped columns: no pills, no track, no entrance. */}
+                    <div
+                      className={cn(
+                        "w-full rounded-t-[3px]",
+                        i === last ? "bg-highlight" : "bg-foreground/70",
+                      )}
+                      // Never fully flat: a night that took money should not draw
+                      // as the same nothing as a night that did not happen.
+                      style={{ height: `${Math.max(2, (d.netSalesCents / max) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          <div aria-hidden className="mt-2 flex justify-between gap-2 border-t border-dashed border-border pt-2 sm:gap-3">
+          <div aria-hidden className="flex justify-between gap-2.5 border-t border-foreground/25 pt-2 sm:gap-3">
             {days.map((d, i) => (
               <span
                 key={d.businessDate.toISOString()}
                 className={cn(
-                  "min-w-0 flex-1 truncate text-center text-[11px]",
+                  "min-w-0 flex-1 text-center text-[11px]",
                   i === last ? "font-semibold text-foreground" : "text-muted-foreground",
                 )}
               >
-                {fmtDate(d.businessDate, "EEE d")}
+                <span className="block leading-tight">{fmtDate(d.businessDate, "EEE")}</span>
+                <span className="block leading-tight">{fmtDate(d.businessDate, "d")}</span>
               </span>
             ))}
           </div>
+          <p aria-hidden className="mt-2 flex items-center justify-center gap-2 text-[10.5px] text-muted-foreground">
+            <span className="w-5 border-t border-dashed border-foreground/40" /> {days.length}-day average {compact(avg)}
+          </p>
           <figcaption className="sr-only">
             Net sales on the last {days.length} trading days:{" "}
             {days.map((d) => `${fmtDate(d.businessDate, "EEEE MMM d")} ${formatMoney(d.netSalesCents)}`).join("; ")}.
@@ -127,11 +163,11 @@ export function HeroCard({
             <Link
               href="/cash/new"
               className={cn(
-                "lg-press inline-flex h-12 items-center justify-center gap-2 rounded-full bg-highlight px-4 text-[15px] font-semibold text-highlight-foreground",
+                "lg-press inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-highlight px-3 text-[15px] font-semibold text-highlight-foreground",
                 !canLogInvoice && "col-span-2",
               )}
             >
-              <Wallet className="h-[18px] w-[18px]" aria-hidden />
+              <Wallet className="h-[18px] w-[18px] shrink-0" aria-hidden />
               Close drawer
             </Link>
           )}
@@ -139,11 +175,11 @@ export function HeroCard({
             <Link
               href="/purchasing/invoices/new"
               className={cn(
-                "lg-press inline-flex h-12 items-center justify-center gap-2 rounded-full bg-foreground px-4 text-[15px] font-semibold text-background",
+                "lg-press inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-foreground px-3 text-[15px] font-semibold text-background",
                 !canCloseDrawer && "col-span-2",
               )}
             >
-              <FileText className="h-[18px] w-[18px]" aria-hidden />
+              <FileText className="h-[18px] w-[18px] shrink-0" aria-hidden />
               Log invoice
             </Link>
           )}

@@ -5,13 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { businessDayFromIso, fmtBusinessDate, fmtDate, todayIsoIn } from "@/lib/date";
 import { missingSquareConfig } from "@/modules/square/service";
 import type { SyncResult } from "@/modules/square/sync";
-import { SquareDisconnect, SquareHistory, SquareSyncNow, UseSquareForDays } from "./square-sync-client";
+import { RunHistory } from "@/components/run-history";
+import { SquareDisconnect, SquareHistory, SquareSyncNow, TagUntaggedDays, UseSquareForDays } from "./square-sync-client";
 
 /*
   Square sales, live.
 
   Replaces uploading a Sales Summary and an Item Sales CSV for every market
-  day: once connected, completed sales arrive on their own every three hours,
+  day: once connected, completed sales arrive when you press Sync now,
   as daily totals, per-item rows, tips and the card side of the cash close.
   The CSV importers stay underneath for anything the sync cannot reach.
 */
@@ -49,10 +50,26 @@ export async function SquareSyncCard({ businessId, flash }: { businessId: string
       })).map((d) => d.businessDate.toISOString().slice(0, 10))
     : [];
   const locations = (conn?.squareLocations ?? []) as { id: string; name: string }[];
+  const runs = conn
+    ? await prisma.squareSyncRun.findMany({ where: { connectionId: conn.id }, orderBy: { startedAt: "desc" }, take: 10 })
+    : [];
+  // Synced days that no event covers (or covers twice): offered a tag right here.
+  const [untaggedCount, fromCloses, tagEvents] = conn
+    ? await Promise.all([
+        prisma.dailySales.count({ where: { locationId: conn.locationId, eventId: null } }),
+        prisma.dailySales.count({
+          where: {
+            locationId: conn.locationId, eventId: null,
+            businessDate: { in: (await prisma.cashClose.findMany({ where: { locationId: conn.locationId, eventId: { not: null } }, select: { businessDate: true } })).map((c) => c.businessDate) },
+          },
+        }),
+        prisma.event.findMany({ where: { businessId, isActive: true }, orderBy: { startDate: "desc" }, select: { id: true, name: true } }),
+      ])
+    : [0, 0, []];
   const today = conn ? todayIsoIn(conn.timezone) : null;
 
   return (
-    <Card className="lg:col-span-2">
+    <Card id="square" data-settings-section className="lg:col-span-2">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           <Store className="h-4 w-4" aria-hidden /> Square sales
@@ -65,8 +82,8 @@ export async function SquareSyncCard({ businessId, flash }: { businessId: string
           )}
         </CardTitle>
         <CardDescription>
-          Brings in every completed Square sale every three hours — daily totals, what sold, tips, and
-          card takings for the cash close — so there is no CSV to upload after a market. Read-only: it
+          Brings in every completed Square sale when you press Sync now — daily totals, what sold, tips, and
+          card takings for the cash close — so there is no CSV to upload after a market. Nothing syncs on its own. Read-only: it
           cannot take, refund or change anything in Square.
         </CardDescription>
       </CardHeader>
@@ -111,6 +128,7 @@ export async function SquareSyncCard({ businessId, flash }: { businessId: string
           </div>
         ) : (
           <>
+            <TagUntaggedDays count={untaggedCount} fromCloses={fromCloses} events={tagEvents} />
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1 text-sm">
                 <p><span className="text-muted-foreground">Account:</span> <span className="font-medium">{conn.merchantName}</span></p>
@@ -142,13 +160,23 @@ export async function SquareSyncCard({ businessId, flash }: { businessId: string
 
             {conn.status === "ACTIVE" && (
               <section aria-labelledby="square-history-h" className="space-y-2">
-                <h3 id="square-history-h" className="text-sm font-semibold">Bring in older sales</h3>
+                <h3 id="square-history-h" className="text-sm font-semibold">Bring in older sales, or re-sync one day</h3>
                 <p className="text-sm text-muted-foreground">
                   Rebuilds those days from Square, replacing anything imported by CSV for them (hand-entered days are still left alone).
                 </p>
                 <SquareHistory />
               </section>
             )}
+
+            <RunHistory
+              title="Sync history"
+              empty="No syncs yet. Press Sync now."
+              runs={runs.map((r) => ({
+                id: r.id, at: r.startedAt, trigger: r.trigger, partial: r.partial,
+                error: r.error,
+                summary: r.note ?? `${r.ordersRead} order${r.ordersRead === 1 ? "" : "s"} read · ${r.daysWritten} day${r.daysWritten === 1 ? "" : "s"} updated${r.manualDaysKept ? ` · ${r.manualDaysKept} hand-entered kept` : ""}`,
+              }))}
+            />
 
             {kept.length > 0 && (
               <section aria-labelledby="square-kept-h" className="rounded-2xl border border-warning-border bg-warning-muted p-4 text-warning-ink">

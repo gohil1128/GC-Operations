@@ -66,7 +66,13 @@ const empty = (over: Partial<SyncResult> = {}): SyncResult => ({
   ran: false, ordersRead: 0, daysWritten: 0, manualDaysKept: [], foreignCurrency: 0, partial: false, ...over,
 });
 
-export async function syncConnection(connectionId: string, trigger: "cron" | "manual", deps: SyncDeps): Promise<SyncResult> {
+export async function syncConnection(
+  connectionId: string,
+  trigger: "cron" | "manual",
+  deps: SyncDeps,
+  /** `onlyDay` re-reads that one business day (YYYY-MM-DD) and nothing else; where the regular sync has got to is left alone. */
+  opts: { onlyDay?: string } = {},
+): Promise<SyncResult> {
   const now = deps.now ?? (() => new Date());
   const startedAt = now();
   const { db } = deps;
@@ -100,13 +106,19 @@ export async function syncConnection(connectionId: string, trigger: "cron" | "ma
     });
     const categoryCache = new Map<string, string>();
 
-    let from = addDaysIso(conn.syncedThroughDay, -OVERLAP_DAYS);
+    const single = opts.onlyDay && opts.onlyDay <= today ? opts.onlyDay : undefined;
+    if (opts.onlyDay && !single) {
+      result.note = "That day has not happened yet.";
+      return result;
+    }
+    const last = single ?? today;
+    let from = single ?? addDaysIso(conn.syncedThroughDay, -OVERLAP_DAYS);
     let through = conn.syncedThroughDay;
 
-    while (from <= today) {
+    while (from <= last) {
       if (now().getTime() - startedAt.getTime() > RUN_BUDGET_MS) { result.partial = true; break; }
 
-      const toExclusive = addDaysIso(from, CHUNK_DAYS) > addDaysIso(today, 1) ? addDaysIso(today, 1) : addDaysIso(from, CHUNK_DAYS);
+      const toExclusive = addDaysIso(from, CHUNK_DAYS) > addDaysIso(last, 1) ? addDaysIso(last, 1) : addDaysIso(from, CHUNK_DAYS);
       const startAt = startOfDayInZone(from, tz);
       const endAt = new Date(Math.min(startOfDayInZone(toExclusive, tz).getTime(), startedAt.getTime()));
 
@@ -141,7 +153,7 @@ export async function syncConnection(connectionId: string, trigger: "cron" | "ma
 
       // Days before today are final once read in full; today stays open.
       const done = toExclusive > today ? today : toExclusive;
-      if (done > through) {
+      if (!single && done > through) {
         through = done;
         await db.squareConnection.update({ where: { id: conn.id }, data: { syncedThroughDay: through } });
       }
@@ -169,7 +181,18 @@ export async function syncConnection(connectionId: string, trigger: "cron" | "ma
         lastSyncAt: now(),
         lastResult: { ...result, trigger, at: now().toISOString() } as unknown as Prisma.InputJsonValue,
       },
-    });
+    }).catch(() => {}); // disconnected mid-run: nothing left to update
+    // The history list in Settings; a failure to record it never fails the sync.
+    await db.squareSyncRun
+      .create({
+        data: {
+          connectionId: conn.id, trigger, startedAt, finishedAt: now(),
+          ordersRead: result.ordersRead, daysWritten: result.daysWritten,
+          manualDaysKept: result.manualDaysKept.length, partial: result.partial,
+          note: result.note ?? null, error: result.error ?? null,
+        },
+      })
+      .catch(() => {});
   }
 }
 
@@ -187,7 +210,16 @@ async function writeDay(
   if (existing?.source === "MANUAL") return "manual";
 
   const covering = events.filter((e) => e.startDate <= businessDate && businessDate <= e.endDate);
-  const eventId = existing?.eventId ?? (covering.length === 1 ? covering[0].id : null);
+  // A tag already on the day wins; then the event the cash close for that day was tagged
+  // with (they are separate records, and the close is where people choose the event);
+  // then the one event whose dates cover the day.
+  const close = existing?.eventId
+    ? null
+    : await tx.cashClose.findUnique({
+        where: { locationId_businessDate: { locationId, businessDate } },
+        select: { eventId: true },
+      });
+  const eventId = existing?.eventId ?? close?.eventId ?? (covering.length === 1 ? covering[0].id : null);
 
   const day = {
     netSalesCents: d.netCents,
@@ -207,7 +239,9 @@ async function writeDay(
   const byName = new Map(before.map((i) => [i.itemName, i]));
   for (const i of d.items.values()) {
     const prior = byName.get(i.name);
-    const squareCategory = [...i.variationIds].map((v) => categories.get(v)).find(Boolean) ?? null;
+    // Premix is filed under its own category whatever Square calls the item; a
+    // category somebody chose by hand still wins (prior, below).
+    const squareCategory = i.category ?? [...i.variationIds].map((v) => categories.get(v)).find(Boolean) ?? null;
     const data = {
       category: prior?.category ?? squareCategory,
       qty: i.qty,

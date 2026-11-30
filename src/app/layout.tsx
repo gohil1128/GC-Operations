@@ -42,11 +42,11 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
   },
   icons: {
-    icon: "/icon-192.png",
+    icon: "/icon-192.png?v=2",
     // Opaque and square: iOS renders alpha as black and does not scale
     // non-square art gracefully.
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-    shortcut: "/icon-192.png",
+    apple: [{ url: "/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" }],
+    shortcut: "/icon-192.png?v=2",
   },
 };
 
@@ -54,7 +54,7 @@ export const viewport: Viewport = {
   /* One value, the dark base. The app opens dark regardless of the OS setting
      now, so keying the status bar off prefers-color-scheme would paint a cream
      bar over a near-black page for everyone whose phone is in light mode. */
-  themeColor: "#2B1B12",
+  themeColor: "#3C2116",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

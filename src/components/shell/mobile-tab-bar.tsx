@@ -1,22 +1,125 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link, { useLinkStatus } from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import type { Role } from "@prisma/client";
 import { cn } from "@/lib/utils";
-import { bestPage, hubsFor } from "./nav";
+import { markNavigation } from "@/lib/nav-kind";
+import { bestPage, hubsFor, tabSwipeAllowed } from "./nav";
 
 /* The destinations live in ./nav.ts as hubs; this file only lays them out. */
+
+/*
+  The neighbour previews. Each is the neighbouring tab's own page, loaded in an
+  invisible same-origin frame and cropped to the area under the app header, so
+  that while you drag, the next screen is really there beside this one and moves
+  with your finger. Nothing in a frame can be tapped (pointer-events off), the
+  header, dock and sidebar are hidden inside it, and they are all thrown away
+  as soon as the real page has taken over.
+*/
+const previews = new Map<string, { wrap: HTMLDivElement; frame: HTMLIFrameElement }>();
+
+function removePreviews() {
+  previews.forEach((pv) => pv.wrap.remove());
+  previews.clear();
+}
+
+/*
+  The handoff from a swiped-in preview to the real page.
+
+  The preview is a picture of the page you swiped to. It stays up until that
+  page has really arrived and been painted, and only then dissolves, so what
+  you see is the destination from the moment you let go to the moment you can
+  use it — never the old page, never an empty skeleton in between. (It used to
+  come down 60ms after the address changed, whether or not the page behind it
+  was ready, which is the flash of grey boxes between two screens of content.)
+
+  `from` is the path the swipe left. It is set when a swipe commits and cleared
+  when the handoff is done, so a null means no swipe is in flight.
+*/
+const handoff: { from: string | null; slideDone: boolean } = { from: null, slideDone: true };
+
+function resetMain() {
+  const m = document.getElementById("main");
+  if (m) { m.style.transition = ""; m.style.transform = ""; }
+}
+
+function fadeOutPreviews() {
+  const shown = [...previews.values()].filter((pv) => pv.wrap.style.visibility === "visible");
+  if (shown.length === 0) { removePreviews(); return; }
+  shown.forEach((pv) => { pv.wrap.style.transition = "opacity 150ms ease-out"; pv.wrap.style.opacity = "0"; });
+  window.setTimeout(removePreviews, 180);
+}
+
+/** Finish the handoff once the slide is over AND the new page has replaced the old one. */
+function finishHandoff(currentPath: string) {
+  if (handoff.from === null || !handoff.slideDone || currentPath === handoff.from) return;
+  handoff.from = null;
+  // Back to rest while the opaque preview hides it, then two frames for the new
+  // page to paint under the preview before the preview dissolves.
+  resetMain();
+  requestAnimationFrame(() => requestAnimationFrame(fadeOutPreviews));
+}
+
+function ensurePreview(href: string) {
+  if (previews.has(href)) return;
+  const header = document.querySelector("header");
+  const top = Math.max(0, Math.round(header?.getBoundingClientRect().bottom ?? 0));
+  const wrap = document.createElement("div");
+  wrap.setAttribute("aria-hidden", "true");
+  Object.assign(wrap.style, {
+    position: "fixed", left: "0", top: `${top}px`, width: "100%", height: `calc(100dvh - ${top}px)`,
+    overflow: "hidden", zIndex: "5", pointerEvents: "none", visibility: "hidden",
+    background: "hsl(var(--background))", willChange: "transform", transform: "translateX(100%)",
+  } as Partial<CSSStyleDeclaration>);
+  const frame = document.createElement("iframe");
+  frame.tabIndex = -1;
+  frame.title = "";
+  Object.assign(frame.style, { border: "0", width: "100%", height: "100%", display: "block", background: "transparent" } as Partial<CSSStyleDeclaration>);
+  // A still picture of the page, not a second running copy of the app: fetch its
+  // server-rendered HTML, drop the app's own script files (keeping the tiny inline
+  // ones that swap streamed content into place), and show it in a srcdoc frame (which
+  // never goes through the site's anti-framing header). The real page replaces
+  // it the moment the swipe completes.
+  fetch(href, { credentials: "same-origin", headers: { accept: "text/html" } })
+    .then((r) => (r.ok ? r.text() : ""))
+    .then((html) => {
+      if (!html || !previews.has(href)) return;
+      const css = "<style>header,nav[aria-label=Primary],aside,a[href='#main']{display:none!important}html,body{overscroll-behavior:none}*{scrollbar-width:none}</style>";
+      frame.srcdoc = html.replace(/<script\b[^>]*\bsrc=[^>]*>[\s\S]*?<\/script>/gi, "").replace("</head>", `${css}</head>`);
+    })
+    .catch(() => {});
+  frame.addEventListener("load", () => {
+    try {
+      const root = frame.contentDocument?.documentElement;
+      if (root) root.className = document.documentElement.className; // light / dark
+    } catch { /* ignore */ }
+  });
+  wrap.appendChild(frame);
+  document.body.appendChild(wrap);
+  previews.set(href, { wrap, frame });
+}
 
 export function MobileTabBar({ role }: { role: Role }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = React.useState(false);
   const sheetRef = React.useRef<HTMLDivElement | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const sheetDrag = React.useRef<{ y: number; t: number } | null>(null);
 
   // Close the sheet on navigation.
   React.useEffect(() => { setMoreOpen(false); }, [pathname]);
+
+  // A finished swipe leaves the neighbour preview covering the page. Once the real
+  // page is there (and the slide is over), dissolve the preview. Any other
+  // navigation just clears away previews that were loaded for a swipe that never came.
+  React.useEffect(() => {
+    if (handoff.from !== null) { finishHandoff(pathname); return; }
+    resetMain();
+    const t = window.setTimeout(() => removePreviews(), 60);
+    return () => window.clearTimeout(t);
+  }, [pathname]);
 
   // Lock the page while the sheet is open, otherwise a swipe on the dim overlay
   // scrolls the content behind it. Preserving/restoring scrollTop avoids the
@@ -79,6 +182,10 @@ export function MobileTabBar({ role }: { role: Role }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [moreOpen]);
 
+  // The bar reacts to scrolling (see .dock-glass in globals.css).
+  const dockRef = React.useRef<HTMLElement | null>(null);
+  useDockScroll(dockRef);
+
   const hubs = hubsFor(role);
   const tabs = hubs.slice(0, 4);
   const moreItems = hubs.slice(4);
@@ -89,6 +196,133 @@ export function MobileTabBar({ role }: { role: Role }) {
   const isActive = (key: string) => current?.hub === key;
   const isCurrent = (href: string) => current?.href === href;
   const moreActive = moreItems.some((m) => isActive(m.key));
+
+  // Swipe sideways anywhere on a main screen: the neighbouring tab slides in
+  // alongside, tracking the finger one to one, and settles on release.
+  const router = useRouter();
+  const swipeTabs = tabs.map((t) => ({ key: t.key, href: t.href }));
+  const swipeRef = React.useRef({ pathname, moreOpen, swipeTabs, router });
+  swipeRef.current = { pathname, moreOpen, swipeTabs, router };
+  React.useEffect(() => {
+    type Drag = { x: number; y: number; t: number; locked: boolean; px: number; pt: number; v: number };
+    let d: Drag | null = null;
+    let busy = false; // a release animation is running
+    const main = () => document.getElementById("main");
+    const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const blocked = (el: EventTarget | null) => {
+      if (!(el instanceof Element)) return true;
+      if (el.closest("input, textarea, select, [contenteditable=true], [data-no-swipe], [data-pager], [role=dialog], [role=listbox], [role=menu], table, nav, .more-sheet")) return true;
+      for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
+        const ox = getComputedStyle(n).overflowX;
+        if ((ox === "auto" || ox === "scroll") && n.scrollWidth > n.clientWidth + 1) return true;
+      }
+      return false;
+    };
+    const neighbour = (dx: number) => {
+      const c = swipeRef.current;
+      const i = c.swipeTabs.findIndex((x) => x.href === c.pathname);
+      return i < 0 ? undefined : c.swipeTabs[i + (dx < 0 ? 1 : -1)];
+    };
+    const W = () => window.innerWidth;
+    const place = (dx: number, next: { href: string } | undefined) => {
+      const m = main();
+      if (m) m.style.transform = `translateX(${next ? dx : dx * 0.22}px)`;
+      for (const [href, pv] of previews) {
+        const on = !!next && href === next.href;
+        pv.wrap.style.visibility = on ? "visible" : "hidden";
+        if (on) pv.wrap.style.transform = `translateX(${dx + (dx < 0 ? W() : -W())}px)`;
+      }
+    };
+    const animate = (on: boolean) => {
+      const ease = "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)";
+      const m = main();
+      if (m) m.style.transition = ease;
+      previews.forEach((pv) => { pv.wrap.style.transition = ease; });
+    };
+    const settle = (dx: number, next: { href: string } | undefined, commit: boolean) => {
+      busy = true;
+      animate(true);
+      const end = commit && next ? (dx < 0 ? -W() : W()) : 0;
+      place(end, commit ? next : undefined);
+      if (!commit) {
+        // put every preview back off-screen once the page has returned
+        window.setTimeout(() => { previews.forEach((pv) => { pv.wrap.style.visibility = "hidden"; pv.wrap.style.transition = ""; }); const m = main(); if (m) { m.style.transition = ""; m.style.transform = ""; } busy = false; }, 340);
+        return;
+      }
+      // Start fetching the page while the slide is still finishing: by 200ms the
+      // eased slide is ~97% done, so the old page is already off-screen and
+      // nothing is visible if the new one lands early. (It used to wait for the
+      // whole slide AND 300ms more.)
+      handoff.from = swipeRef.current.pathname;
+      handoff.slideDone = false;
+      window.setTimeout(() => {
+        markNavigation("swipe"); // at the push, so the page's entrance is skipped when it lands
+        window.dispatchEvent(new CustomEvent("gc:navigating", { detail: next!.href }));
+        swipeRef.current.router.push(next!.href);
+      }, 200);
+      window.setTimeout(() => { handoff.slideDone = true; busy = false; finishHandoff(swipeRef.current.pathname); }, 340);
+      // if the navigation is slow or fails, do not leave the preview up forever
+      window.setTimeout(() => {
+        if (handoff.from === null) return;
+        handoff.from = null; handoff.slideDone = true; busy = false;
+        resetMain();
+        fadeOutPreviews();
+      }, 6000);
+    };
+    const onStart = (e: TouchEvent) => {
+      const c = swipeRef.current;
+      d = null;
+      if (busy || handoff.from !== null || e.touches.length !== 1 || c.moreOpen || window.innerWidth >= 1024) return;
+      const t0 = e.touches[0];
+      if (t0.clientX < 22 || t0.clientX > window.innerWidth - 22) return; // leave the browser's edge gestures alone
+      if (blocked(e.target) || !tabSwipeAllowed(c.pathname)) return;
+      const i = c.swipeTabs.findIndex((x) => x.href === c.pathname);
+      if (i < 0) return;
+      // Get the neighbours loading while the finger is still down.
+      if (!reduce()) [c.swipeTabs[i - 1], c.swipeTabs[i + 1]].forEach((n) => n && ensurePreview(n.href));
+      d = { x: t0.clientX, y: t0.clientY, t: performance.now(), locked: false, px: t0.clientX, pt: performance.now(), v: 0 };
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!d || busy) return;
+      const t = e.touches[0];
+      const dx = t.clientX - d.x, dy = t.clientY - d.y;
+      if (!d.locked) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { d = null; return; } // it is a scroll
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        d.locked = true;
+        const m = main(); if (m) m.style.transition = "none";
+        previews.forEach((pv) => { pv.wrap.style.transition = "none"; });
+      }
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now();
+      if (now - d.pt > 16) { d.v = (t.clientX - d.px) / (now - d.pt); d.px = t.clientX; d.pt = now; }
+      if (reduce()) return;
+      place(dx, neighbour(dx));
+    };
+    const onEnd = (e: TouchEvent) => {
+      const st = d; d = null;
+      if (!st?.locked) return;
+      const dx = e.changedTouches[0].clientX - st.x;
+      const next = neighbour(dx);
+      const far = Math.abs(dx) > W() * 0.33;
+      const flick = Math.abs(st.v) > 0.45 && Math.abs(dx) > 30 && Math.sign(st.v) === Math.sign(dx);
+      const commit = !!next && (far || flick);
+      if (reduce()) { if (commit) { markNavigation("swipe"); swipeRef.current.router.push(next!.href); } return; }
+      settle(dx, next, commit);
+    };
+    const onCancel = () => { const st = d; d = null; if (st?.locked && !busy) settle(0, undefined, false); };
+    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchmove", onMove, { passive: false });
+    document.addEventListener("touchend", onEnd, { passive: true });
+    document.addEventListener("touchcancel", onCancel, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchmove", onMove);
+      document.removeEventListener("touchend", onEnd);
+      document.removeEventListener("touchcancel", onCancel);
+      removePreviews();
+    };
+  }, []);
 
   return (
     <>
@@ -118,6 +352,31 @@ export function MobileTabBar({ role }: { role: Role }) {
         )}
         data-open={moreOpen}
         ref={sheetRef}
+        // Swipe down to dismiss: the sheet follows the finger from the top of its
+        // scroll, and lets go past 90px (or on a quick flick).
+        onTouchStart={(e) => {
+          const el = sheetRef.current;
+          if (!el || el.scrollTop > 0) { sheetDrag.current = null; return; }
+          sheetDrag.current = { y: e.touches[0].clientY, t: Date.now() };
+        }}
+        onTouchMove={(e) => {
+          const el = sheetRef.current, d = sheetDrag.current;
+          if (!el || !d) return;
+          const dy = e.touches[0].clientY - d.y;
+          if (dy <= 0) { el.style.transform = ""; return; }
+          el.style.transition = "none";
+          el.style.transform = `translateY(${dy}px)`;
+        }}
+        onTouchEnd={(e) => {
+          const el = sheetRef.current, d = sheetDrag.current;
+          sheetDrag.current = null;
+          if (!el || !d) return;
+          const dy = e.changedTouches[0].clientY - d.y;
+          const flick = dy > 30 && dy / Math.max(1, Date.now() - d.t) > 0.6;
+          el.style.transition = "";
+          el.style.transform = "";
+          if (dy > 90 || flick) setMoreOpen(false);
+        }}
         role="dialog"
         aria-modal={moreOpen}
         aria-hidden={!moreOpen}
@@ -177,7 +436,8 @@ export function MobileTabBar({ role }: { role: Role }) {
       */}
       <nav
         aria-label="Primary"
-        className="fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom,0px))] z-40 mx-auto max-w-md rounded-[26px] border border-border-soft bg-card px-1.5 py-1.5 shadow-[0_10px_30px_-18px_hsl(var(--shadow-color)/0.55)] lg:hidden"
+        ref={dockRef}
+        className="dock-glass fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-40 mx-auto max-w-md rounded-[26px] px-1.5 py-1.5 lg:hidden"
       >
         <div className="grid auto-cols-fr grid-flow-col">
           {tabs.map((t) => (
@@ -209,14 +469,17 @@ export function MobileTabBar({ role }: { role: Role }) {
   );
 }
 
-const dockSlot = "lg-press flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-[20px] px-1";
+const dockSlot = "lg-press flex min-h-[calc(34px+var(--lbl,1)*18px)] min-w-0 flex-col items-center justify-center rounded-[20px] px-1";
 
 function DockGlyph({ Icon, active }: { Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>; active: boolean }) {
+  // True from the tap until the next screen has arrived: the tab lights up at
+  // once, because the page you are on now stays until the new one is ready.
+  const { pending } = useLinkStatus();
   return (
     <span
       className={cn(
         "grid h-7 w-12 place-items-center rounded-full transition-colors duration-200",
-        active ? "dock-pop bg-brand-muted text-brand-ink" : "text-muted-foreground",
+        active ? "dock-pop bg-dock-active text-dock-active-ink" : pending ? "dock-pending text-foreground" : "text-foreground/70",
       )}
     >
       <Icon className="h-5 w-5" aria-hidden />
@@ -226,7 +489,7 @@ function DockGlyph({ Icon, active }: { Icon: React.ComponentType<{ className?: s
 
 function DockLabel({ active, children }: { active: boolean; children: React.ReactNode }) {
   return (
-    <span className={cn("max-w-full truncate text-[10.5px] leading-none", active ? "font-semibold text-foreground" : "font-medium text-muted-foreground")}>
+    <span className={cn("dock-label max-w-full truncate text-[10.5px] leading-none", active ? "font-semibold text-foreground" : "font-medium text-foreground/70")}>
       {children}
     </span>
   );
@@ -242,9 +505,87 @@ function DockItem({
   current: boolean;
 }) {
   return (
-    <Link href={href} aria-current={current ? "page" : undefined} className={dockSlot}>
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={dockSlot}
+      // Tapping the tab you are already on takes you back to the top of it.
+      onClick={(e) => {
+        if (!current) return;
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }}
+    >
       <DockGlyph Icon={Icon} active={active} />
       <DockLabel active={active}>{label}</DockLabel>
     </Link>
   );
+}
+
+
+/*
+  The dock follows how far, and which way, you have scrolled. One state `s`
+  (0 = full bar, 1 = gone) that moves with the page and then STAYS where it is:
+
+    down  s grows with the distance scrolled, faster the quicker the finger
+          moves, so a flick makes it vanish and a slow drag only shrinks it
+    up    s falls back gradually, in proportion to the distance scrolled
+    still s is not touched, so a bar you left half-shrunk keeps that shape
+
+  The first ~55% of s draws the bar in and drops its labels (--boost); the rest
+  fades, sinks and shrinks it away (--gone). Written straight to the element
+  from one passive listener and an eased animation frame, so scrolling costs
+  no React renders. Back at the very top it is always whole. Off for reduced
+  motion.
+*/
+function useDockScroll(ref: React.RefObject<HTMLElement | null>) {
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    let lastY = Math.max(0, window.scrollY);
+    let lastT = performance.now();
+    let target = 0;   // where the scroll says the bar should be
+    let shown = 0;    // where it is drawn, eased toward target
+    let raf = 0;
+    let glow = 0;     // icon glow: rises with scroll speed, fades after you stop
+    const write = () => {
+      el.style.setProperty("--glow", glow.toFixed(3));
+      el.style.setProperty("--boost", clamp(shown / 0.55).toFixed(3));
+      el.style.setProperty("--gone", clamp((shown - 0.55) / 0.45).toFixed(3));
+      el.style.setProperty("--sheen", String(Math.round(window.scrollY)));
+    };
+    let glowTarget = 0;
+    let lastMove = 0;
+    const frame = () => {
+      shown += (target - shown) * 0.28;
+      if (Math.abs(target - shown) < 0.002) shown = target;
+      if (performance.now() - lastMove > 90) glowTarget = 0; // finger/page has stopped
+      glow += (glowTarget - glow) * (glowTarget > glow ? 0.3 : 0.07);
+      if (glow < 0.004 && glowTarget === 0) glow = 0;
+      write();
+      raf = shown !== target || glow > 0 || glowTarget > 0 ? requestAnimationFrame(frame) : 0;
+    };
+    const onScroll = () => {
+      const now = performance.now();
+      const y = Math.max(0, window.scrollY); // ignore the rubber-band above the top
+      const dy = y - lastY;
+      const dt = Math.max(1, now - lastT);
+      if (dy !== 0) { glowTarget = clamp(Math.abs(dy) / dt / 1.0); lastMove = now; }
+      lastY = y;
+      lastT = now;
+      if (y <= 4) target = 0;
+      else if (dy > 0) {
+        const speed = dy / dt; // px per ms
+        target = clamp(target + (dy / 900) * (1 + Math.max(0, speed - 0.4) * 4));
+      } else if (dy < 0) {
+        target = clamp(target + dy / 380);
+      }
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    write();
+    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
+  }, [ref]);
 }

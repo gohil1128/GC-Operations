@@ -11,10 +11,12 @@ import { getInvoiceTracking, listOpenInvoicesDue } from "@/modules/invoices/quer
 import { findUncountedDrawers } from "@/modules/cash/queries";
 import { pnlByEvent } from "@/modules/reports/queries";
 import { isSectionLocked } from "@/modules/section-lock/actions";
-import { fmtDate } from "@/lib/date";
+import { PnlLock } from "@/components/pnl-lock";
+import { fmtDate, todayIsoIn } from "@/lib/date";
 import { formatMoney, formatMoneyHeadline, formatPercent, safeDivide } from "@/lib/money";
 import { KpiStrip, type Kpi } from "@/components/dashboard/ledger/kpi-strip";
 import { EventControl } from "@/components/dashboard/event-control";
+import { Dismissible } from "@/components/dismissible";
 import { TimezoneNotice } from "@/components/dashboard/timezone-notice";
 import { PnlStatement } from "@/components/dashboard/ledger/pnl-statement";
 import {
@@ -23,7 +25,10 @@ import {
   UpcomingEventsCard,
 } from "@/components/dashboard/ledger/rail-cards";
 import { HeroCard } from "@/components/dashboard/hero-card";
+import { SyncButton } from "@/components/dashboard/sync-button";
 import { EventCards, type EventCard } from "@/components/dashboard/event-cards";
+import { PremixCard } from "@/components/dashboard/premix-card";
+import { getPremixData } from "@/modules/sales/premix";
 import { ItemMixDonut } from "@/components/dashboard/bento/item-mix-donut";
 import { isCardVisible, type OverviewCardKey } from "@/modules/dashboard/cards";
 import { can } from "@/lib/permissions";
@@ -58,7 +63,7 @@ export default async function DashboardPage({
     getActiveEvent(scope.businessId),
     prisma.business.findUnique({
       where: { id: scope.businessId },
-      select: { timezone: true, hiddenOverviewCards: true },
+      select: { timezone: true, hiddenOverviewCards: true, premixCostCents: true },
     }),
   ]);
   const [range, eventOptions] = await Promise.all([
@@ -66,6 +71,13 @@ export default async function DashboardPage({
     listEventOptions(scope.businessId),
   ]);
   const canChangeSettings = can(scope.role, "settings");
+  // The Overview's sync button: only for somebody who may sync, and only when something is connected to sync.
+  const [squareOn, mailOn] = canChangeSettings
+    ? await Promise.all([
+        prisma.squareConnection.count({ where: { businessId: scope.businessId, status: "ACTIVE" } }),
+        prisma.mailConnection.count({ where: { businessId: scope.businessId, status: "ACTIVE" } }),
+      ])
+    : [0, 0];
   const now = new Date();
   /*
     Which cards this business wants. Stored as the hidden ones, so a card added
@@ -79,7 +91,9 @@ export default async function DashboardPage({
   // Locking "Profit & loss" has to cover the Overview too. The statement and
   // the profit figures live here as well, so gating only /reports would hide
   // the page while leaving the same margins on the landing screen.
-  const pnlLocked = await isSectionLocked(scope.businessId, "REPORTS");
+  const pnlLocked = await isSectionLocked(scope.userId, "REPORTS");
+  // Premix ignores the event picker on purpose: it is every bag, everywhere.
+  const premix = isCardVisible(business?.hiddenOverviewCards, "premix") ? await getPremixData(scope.locationId, business?.premixCostCents ?? 600) : null;
 
   const [data, pnl, invoiceTracking, dueInvoices, priorNetSales, upcoming, uncounted] =
     await Promise.all([
@@ -212,22 +226,15 @@ export default async function DashboardPage({
         a plain page instead — which on the tablet this is read on at a stall
         is most of a screen of numbers recovered.
       */}
-      <header className="flex flex-col gap-4 border-b border-border-soft pb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+      <header className="flex flex-col gap-4 pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:pb-2">
         <div className="min-w-0">
-          <h1 className="font-display text-[26px] font-semibold tracking-[-0.02em]">
+          <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] sm:text-[26px]">
             Good {partOfDay}, {firstName}
           </h1>
-          <p className="mt-[3px] text-[13px] text-muted-foreground">
-            Here&apos;s where <span className="font-medium text-foreground">{range.label}</span>{" "}
-            stands · {range.subLabel}
+          <p className="mt-[3px] hidden text-[13px] text-muted-foreground sm:block">
+            Here&apos;s where things stand · {range.subLabel}
           </p>
         </div>
-        <EventControl
-          events={eventOptions}
-          activeKey={range.key}
-          activeLabel={range.label}
-          basePath="/dashboard"
-        />
       </header>
 
       {/* Above the figures, not in Settings: a business on the wrong timezone
@@ -249,7 +256,11 @@ export default async function DashboardPage({
         a job they are not allowed to do.
       */}
       {uncounted.count > 0 && can(scope.role, "cash") && (
-        <div className="mt-4 flex items-center gap-3 rounded-[14px] border border-warning-border bg-warning-muted px-3.5 py-[11px] text-[12.5px] text-warning-ink">
+        <Dismissible
+          id={`cash-close:${uncounted.latest ? uncounted.latest.toISOString().slice(0, 10) : "x"}:${uncounted.count}`}
+          label="Dismiss this notice"
+          className="gap-3 rounded-[14px] border border-warning-border bg-warning-muted px-3.5 py-[11px] text-[12.5px] text-warning-ink"
+        >
           <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-amber text-amber-foreground">
             <AlertTriangle className="h-3 w-3" aria-hidden />
           </span>
@@ -274,7 +285,7 @@ export default async function DashboardPage({
           >
             Close drawer →
           </Link>
-        </div>
+        </Dismissible>
       )}
 
       {/*
@@ -285,6 +296,10 @@ export default async function DashboardPage({
         <HeroCard
           figure={formatMoneyHeadline(netSalesCents)}
           figureLabel={`Net sales · ${range.label}`}
+          labelSlot={
+            <EventControl events={eventOptions} activeKey={range.key} activeLabel={range.label} basePath="/dashboard" prefix="Net sales" />
+          }
+          syncSlot={squareOn + mailOn > 0 ? <SyncButton /> : undefined}
           delta={deltaPct === null ? null : { text: formatPercent(Math.abs(deltaPct)), up: deltaPct >= 0 }}
           days={tradingDays}
           canCloseDrawer={can(scope.role, "cash")}
@@ -294,6 +309,12 @@ export default async function DashboardPage({
           <KpiStrip items={kpis.slice(1)} className="mt-0 grid-cols-3 gap-2.5 sm:gap-3 lg:grid-cols-1" />
         )}
       </div>
+
+      {show("premix") && premix && (
+        <div className="mt-4">
+          <PremixCard data={premix} todayIso={todayIsoIn(business?.timezone ?? "UTC")} />
+        </div>
+      )}
 
       {show("revenueByEvent") && (
         <div className="mt-8">
@@ -308,7 +329,11 @@ export default async function DashboardPage({
         {show("pnl") && (
         <section className="min-w-0">
           <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="font-display text-xl font-semibold">Profit &amp; loss statement</h2>
+            <h2 className="flex items-center gap-1.5 font-display text-xl font-semibold">
+              Profit &amp; loss statement
+              {/* The tiny lock: add a personal PIN here, or re-lock. Not shown while locked. */}
+              {!pnlLocked && <PnlLock userId={scope.userId} />}
+            </h2>
             {/* Not rendered rather than CSS-hidden: a locked page should not
                 carry a live link to its own export, even an invisible one. */}
             {!pnlLocked && (
@@ -338,7 +363,7 @@ export default async function DashboardPage({
                   <Lock className="h-4 w-4 text-muted-foreground" aria-hidden />
                 </span>
                 <p className="text-sm text-muted-foreground">
-                  Profit &amp; loss is locked. Enter the PIN to see the statement.
+                  Profit &amp; loss is locked with your PIN. Enter it to see the statement.
                 </p>
                 <Link
                   href="/reports"

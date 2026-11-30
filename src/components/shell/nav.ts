@@ -26,7 +26,7 @@ export const HUBS: NavHub[] = [
   { key: "home", label: "Home", icon: LayoutDashboard, pages: [{ href: "/dashboard", label: "Home", cap: "overview" }] },
   { key: "events", label: "Events", icon: CalendarDays, pages: [{ href: "/events", label: "Events", cap: "events" }] },
   { key: "reports", label: "Reports", icon: TrendingUp, pages: [{ href: "/reports", label: "Reports", cap: "financials" }] },
-  { key: "invoices", label: "Invoices", icon: FileText, pages: [{ href: "/purchasing/invoices", label: "Invoices", cap: "purchasing" }] },
+  { key: "invoices", label: "Invoices", icon: FileText, pages: [{ href: "/purchasing/invoices", label: "Invoices", cap: "purchasing" }, { href: "/purchasing/order", label: "Order", cap: "purchasing" }] },
   { key: "sales", label: "Sales", icon: ShoppingBag, pages: [{ href: "/sales", label: "Sales", cap: "financials" }] },
   { key: "cash", label: "Cash", icon: Wallet, pages: [{ href: "/cash", label: "Cash closes", cap: "cash" }] },
   { key: "expenses", label: "Expenses", icon: Receipt, pages: [{ href: "/expenses", label: "Expenses", cap: "expenses" }] },
@@ -71,4 +71,15 @@ export const onPath = (pathname: string, href: string) => pathname === href || p
 /** The single page that best matches a path: the longest href it sits under. */
 export function bestPage(pathname: string, pages: NavPage[]): NavPage | undefined {
   return pages.filter((p) => onPath(pathname, p.href)).sort((a, b) => b.href.length - a.href.length)[0];
+}
+
+/*
+  Pages where a sideways swipe must never change tab. Sales and invoices are
+  read row by row, often with a thumb sliding across a list or a chip strip;
+  being thrown to another tab mid-review loses your place. The tab bar and the
+  section tabs still work by tapping.
+*/
+const NO_TAB_SWIPE = ["/sales", "/purchasing"];
+export function tabSwipeAllowed(pathname: string) {
+  return !NO_TAB_SWIPE.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }

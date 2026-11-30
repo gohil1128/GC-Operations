@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { formatMoney, formatPercent } from "@/lib/money";
 import { PrintButton } from "@/components/print-button";
+import { PnlLock } from "@/components/pnl-lock";
 import { EventPnlCards } from "./_components/event-pnl-cards";
 import { SpendExplorer, type SpendTable } from "./_components/spend-explorer";
 import { BreakdownToggle } from "./_components/breakdown-toggle";
@@ -57,13 +58,14 @@ export default async function ReportsPage() {
         actions={
           <>
             <PrintButton />
-            <Button asChild variant="outline" size="sm">
-              <Link href="/settings/exports"><Download className="h-3.5 w-3.5" />Download CSV</Link>
+            <PnlLock userId={scope.userId} />
+            <Button asChild variant="outline" size="sm" className="max-sm:h-10 max-sm:w-10 max-sm:rounded-full max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground">
+              <a href="/api/exports/pnl" download aria-label="Download CSV"><Download className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="max-sm:sr-only">Download CSV</span></a>
             </Button>
           </>
         }
       />
-      <div className="mx-auto max-w-[1400px] px-4 pb-10 pt-5 sm:px-6 lg:px-8 grid gap-4">
+      <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 pb-10 pt-5 sm:px-6 lg:px-8">
         {/* Profit and loss: one card per event, best first */}
         <section aria-labelledby="pnl-h" className="space-y-3">
           <div className="px-1">

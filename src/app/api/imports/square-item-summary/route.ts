@@ -108,6 +108,13 @@ export async function POST(req: Request) {
   let totalQty = 0;
   const errors: { row: number; reason: string }[] = [];
 
+  // No event chosen on the form means "leave it as it is", not "remove it".
+  const dayBefore = await prisma.dailySales.findUnique({
+    where: { locationId_businessDate: { locationId: scope.locationId, businessDate } },
+    select: { eventId: true },
+  });
+  const keptEventId = eventId ?? dayBefore?.eventId ?? null;
+
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i] as Record<string, string>;
     const rawName = String(r[itemCol] ?? "").trim();
@@ -121,8 +128,10 @@ export async function POST(req: Request) {
     const net = netCol ? parseMoney(r[netCol]) : parseMoney(r[grossCol!]);
     const tax = taxCol ? parseMoney(r[taxCol]) : 0;
     const refunds = refundsCol ? parseMoney(r[refundsCol]) : 0;
-    // Net out refunds if Square gave a separate refunds column.
-    const finalNet = net - refunds;
+    // Square's Net Sales is already net of refunds, so it is taken as it stands.
+    // Refunds only come off when all the file gives is Gross Sales, and by
+    // size, since Square writes them as 20.00, -20.00 or (20.00) by report.
+    const finalNet = netCol ? net : net - Math.abs(refunds);
 
     const netCents = toCents(finalNet);
     const taxCents = toCents(tax);
@@ -140,7 +149,7 @@ export async function POST(req: Request) {
       netSalesCents: netCents,
       taxCents,
       txCount: 0, // unknown at summary grain
-      eventId,
+      eventId: keptEventId,
     };
 
     const existing = await prisma.salesItem.findUnique({
@@ -175,7 +184,7 @@ export async function POST(req: Request) {
     // This format doesn't carry transaction or guest count — leave at 0
     // unless the operator already entered one we should preserve.
     guestCount: existingDay?.guestCount ?? 0,
-    eventId,
+    eventId: keptEventId,
     source: "POS" as const,
   };
   let dayCreated = 0;

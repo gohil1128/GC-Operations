@@ -1,13 +1,21 @@
 import { cache } from "react";
 import NextAuth, { type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
+import { headers } from "next/headers";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/lib/auth.config";
 import { can, type Capability } from "@/lib/permissions";
+import { findOrCreateGoogleUser, verifiedEmail } from "@/modules/auth/google";
+import { writeAudit } from "@/lib/audit";
+import { notifyJoinRequest } from "@/modules/push/send";
 import {
+  checkSignupAllowed,
+  recordSignupAttempt,
+  signupKeys,
   checkLoginAllowed,
   clearLoginFailures,
   clientIpFrom,
@@ -36,9 +44,69 @@ const credentialsSchema = z.object({
   password: z.string().min(6),
 });
 
+/** Google sign-in is offered only when its keys are set, so nothing shows or breaks before then. */
+export const googleEnabled = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  callbacks: {
+    ...authConfig.callbacks,
+    /*
+      Google: verified email only, then find the user, or record a request to join
+      the business (approved by an owner before they see anything). Returning a path sends the browser there with the reason, which the
+      login page turns into a sentence.
+    */
+    async signIn({ account, profile }) {
+      if (account?.provider !== "google") return true;
+      const email = verifiedEmail(profile);
+      if (!email) return "/login?error=GoogleUnverified";
+      try {
+        const exists = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+        if (!exists) {
+          // Asking to join creates a row, so it shares the sign-up throttle.
+          const keys = signupKeys(clientIpFrom(await headers()));
+          const limit = await checkSignupAllowed(keys);
+          if (limit.locked) return "/login?error=GoogleRateLimited";
+          await recordSignupAttempt(keys);
+        }
+        const u = await findOrCreateGoogleUser(prisma, { email, name: profile?.name });
+        if (u.created) {
+          await writeAudit({
+            businessId: u.businessId, userId: u.id,
+            action: "user.join_request", entityType: "User", entityId: u.id,
+            diff: { method: "google", email },
+          });
+          // Tell the owners, but never let a slow or broken push service hold up
+          // (or fail) the sign-in: five seconds, then carry on.
+          await Promise.race([
+            notifyJoinRequest(prisma, { businessId: u.businessId, userId: u.id, name: profile?.name || email, email }).catch(() => 0),
+            new Promise((r) => setTimeout(r, 5000)),
+          ]);
+        }
+        return true;
+      } catch (e) {
+        console.error("[auth] google sign-in failed:", e instanceof Error ? e.message : e);
+        return "/login?error=GoogleFailed";
+      }
+    },
+    async jwt(args) {
+      const token = (await authConfig.callbacks!.jwt!(args)) ?? args.token;
+      // First sign-in with Google: the id, role and business come from OUR user
+      // row (matched by the verified email), never from anything Google sent.
+      if (args.account?.provider === "google" && args.token.email) {
+        const u = await prisma.user.findUnique({
+          where: { email: String(args.token.email).toLowerCase() },
+          select: { id: true, role: true, businessId: true },
+        });
+        if (u) { token.id = u.id; token.role = u.role; token.businessId = u.businessId; }
+      }
+      return token;
+    },
+  },
   providers: [
+    ...(googleEnabled()
+      ? [Google({ clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET })]
+      : []),
     Credentials({
       credentials: { email: {}, password: {} },
       async authorize(raw, request) {
@@ -101,6 +169,7 @@ export const currentUser = cache(async () => {
       role: true,
       businessId: true,
       mustChangePassword: true,
+      approved: true,
     },
   });
 });
@@ -108,6 +177,10 @@ export const currentUser = cache(async () => {
 export async function requireUser() {
   const user = await currentUser();
   if (!user) throw new Error("UNAUTHORIZED");
+  // Signed in with Google and still waiting for an owner to approve them: the
+  // account exists, but every gate that goes through here treats it as having
+  // nothing. (The app layout sends them to /pending before they get this far.)
+  if (!user.approved) throw new Error("UNAUTHORIZED");
   return user;
 }
 

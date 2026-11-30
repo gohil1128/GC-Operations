@@ -132,6 +132,36 @@ describe("syncing sales", () => {
   });
 });
 
+describe("premix", () => {
+  const premixLine = (name: string | undefined, unit: number) => ({
+    ...(name ? { name } : {}), quantity: "1", base_price_money: $(unit), total_money: $(unit), total_tax_money: $(0),
+  });
+
+  it("files $14.99 / $15.99 lines as Premix rows without changing the day's sales", async () => {
+    const d = addDaysIso(today, -2);
+    const { deps } = fakeSquare([
+      sale(d),
+      sale(d, { line_items: [premixLine("Original Masala", 1499)], tenders: [{ type: "CARD", amount_money: $(1499) }], total_tip_money: $(0) }),
+      sale(d, { line_items: [premixLine(undefined, 1599)], tenders: [{ type: "CARD", amount_money: $(1599) }], total_tip_money: $(0) }),
+    ]);
+    await sync(deps);
+    const rows = await items(d);
+    expect(rows.filter((r) => r.category === "Premix").map((r) => r.itemName).sort()).toEqual(["Premix · Open amount $15.99", "Premix · Original Masala"]);
+    expect(rows.find((r) => r.itemName === "Masala Chai")!.category).toBe("Hot Chai");
+    // 500 for the cup + 1499 + 1599, and the item rows add up to the same.
+    expect((await dayRow(d))!.netSalesCents).toBe(500 + 1499 + 1599);
+    expect(rows.reduce((a, r) => a + r.netSalesCents, 0)).toBe(500 + 1499 + 1599);
+  });
+
+  it("keeps a category somebody chose for a premix row", async () => {
+    const d = addDaysIso(today, -2);
+    await db.salesItem.create({ data: { locationId: ids.locationId, businessDate: businessDayFromIso(d), itemName: "Premix · Rose", category: "Retail", qty: 0, netSalesCents: 0 } });
+    const { deps } = fakeSquare([sale(d, { line_items: [premixLine("Rose", 1599)], tenders: [{ type: "CARD", amount_money: $(1599) }], total_tip_money: $(0) })]);
+    await sync(deps);
+    expect((await items(d)).find((r) => r.itemName === "Premix · Rose")!.category).toBe("Retail");
+  });
+});
+
 describe("what it leaves alone", () => {
   it("never overwrites a day typed in by hand, and says which", async () => {
     const d = addDaysIso(today, -4);
@@ -191,6 +221,21 @@ describe("events", () => {
     expect((await items(d1))[0].eventId).toBe(mela.id);
   });
 
+  it("gives a day the event its cash close was tagged with, even when no event's dates cover it", async () => {
+    const d = addDaysIso(today, -1);
+    const market = await db.event.create({ data: { businessId: ids.businessId, name: "Comfy & Cozy Market", startDate: businessDayFromIso(addDaysIso(today, -30)), endDate: businessDayFromIso(addDaysIso(today, -29)) } });
+    await db.cashClose.create({
+      data: {
+        locationId: ids.locationId, businessDate: businessDayFromIso(d), openingCents: 0, closingCents: 0,
+        cashCents: 0, expectedCents: 0, overShortCents: 0, closedById: ids.userId, eventId: market.id,
+      },
+    });
+    const { deps } = fakeSquare([sale(d)]);
+    await sync(deps);
+    expect((await dayRow(d))!.eventId).toBe(market.id);
+    expect((await items(d))[0].eventId).toBe(market.id);
+  });
+
   it("leaves a day untagged when two events overlap it", async () => {
     const d = addDaysIso(today, -2);
     for (const name of ["A", "B"]) {
@@ -242,5 +287,29 @@ describe("its place", () => {
     const r = await sync(deps);
     expect(r).toMatchObject({ daysWritten: 3, partial: false, syncedThroughDay: today });
     expect(calls.search).toBeGreaterThanOrEqual(8); // ~63 days / 7
+  });
+});
+
+describe("one day on its own", () => {
+  it("re-reads only that day and leaves the regular sync's place where it was", async () => {
+    const wanted = addDaysIso(today, -30); // well before where the sync has got to
+    const other = addDaysIso(today, -29);
+    const { deps, calls } = fakeSquare([sale(wanted), sale(wanted), sale(other)]);
+    const before = (await conn()).syncedThroughDay;
+
+    const r = await syncConnection(ids.connectionId, "manual", deps, { onlyDay: wanted });
+
+    expect(r).toMatchObject({ ran: true, ordersRead: 2, daysWritten: 1 });
+    expect(calls.search).toBe(1);
+    expect((await dayRow(wanted))?.netSalesCents).toBe(1000);
+    expect(await dayRow(other)).toBeNull();
+    expect((await conn()).syncedThroughDay).toBe(before);
+  });
+
+  it("refuses a day that has not happened yet", async () => {
+    const { deps, calls } = fakeSquare([]);
+    const r = await syncConnection(ids.connectionId, "manual", deps, { onlyDay: addDaysIso(today, 2) });
+    expect(r.note).toMatch(/not happened/);
+    expect(calls.search).toBe(0);
   });
 });

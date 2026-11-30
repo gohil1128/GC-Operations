@@ -86,14 +86,23 @@ model Business {
   currency              String   @default("CAD")
   laborTargetPct        Int      @default(30) // labor cost target as percent
   foodTargetPct         Int      @default(32)
-  // One PIN guards every protected section; `lockedSections` says which ones
-  // are behind it. Null hash = nothing is locked, whatever the list says.
-  sectionPinHash        String? // bcrypt hash of 4-digit PIN
-  lockedSections        String[] @default([]) // "RECIPES" | "REPORTS" | "EVENTS"
+  // RETIRED. A business-wide PIN used to live here and lock sections for
+  // everybody. Sections are open by default now, and a PIN is a personal choice
+  // on the User (below). These columns are no longer read or written; the
+  // migration cleared them, and they are kept only so nothing is dropped.
+  sectionPinHash        String?
+  lockedSections        String[] @default([])
   // Overview cards this business has turned off. Stored as the HIDDEN ones so
   // a card added later shows up for everybody instead of being invisible until
   // each business goes and enables it. See src/modules/dashboard/cards.ts.
   hiddenOverviewCards   String[] @default([])
+  // Whether the app may send emails to Anthropic's API to read invoices out of
+  // them. Off stops every Gmail scan (scheduled and "Scan now") before any
+  // email is fetched or sent anywhere. Square sync does not use AI at all.
+  aiScanningEnabled     Boolean  @default(true)
+  // What a bag of premix costs to make in house, in cents. Premix profit on the
+  // Home page is its sales less this per bag sold.
+  premixCostCents       Int      @default(600)
   ebitdaMultiplier      Float    @default(4.0) // applied when EBITDA > 0
   revenueMultiplier     Float    @default(1.5) // fallback when EBITDA <= 0
   createdAt             DateTime @default(now())
@@ -161,6 +170,15 @@ model User {
   // person picks their own. Everything behind the app refuses to load until
   // then, so a handed-over password can only ever be used once.
   mustChangePassword Boolean  @default(false)
+  // An OPTIONAL personal PIN. Null = nothing is locked for this person, whatever
+  // the list says. `lockedSections` is which sections THEY have chosen to put
+  // behind it: "REPORTS" | "EVENTS" | "RECIPES". It only ever affects this user.
+  // False for someone who signed in with Google and asked to join this business:
+  // they exist, but see nothing and can do nothing until an owner approves them
+  // (Settings > Users). Everyone created any other way is approved from the start.
+  approved           Boolean  @default(true)
+  sectionPinHash     String? // bcrypt hash of a 4-digit PIN
+  lockedSections     String[] @default([])
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -178,6 +196,7 @@ model User {
   mailConnections   MailConnection[]
   reviewedMail      MailMessage[]
   squareConnections SquareConnection[]
+  pushSubscriptions PushSubscription[]
 
   @@index([businessId])
 }
@@ -753,6 +772,8 @@ model Invoice {
   @@index([locationId, invoiceDate])
   @@index([supplierId])
   @@index([eventId])
+  // Pages beyond the first: every image or PDF attached after imageDataUrl.
+  attachments        InvoiceAttachment[]
 }
 
 model InvoiceItem {
@@ -1048,4 +1069,56 @@ model SquareConnection {
   business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   location    Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
   connectedBy User     @relation(fields: [connectedById], references: [id])
+  runs              SquareSyncRun[]
+}
+
+// A further page attached to an invoice: the second and later photos or PDFs
+// (the first stays in Invoice.imageDataUrl). Same allowlist and size caps.
+model InvoiceAttachment {
+  id        String   @id @default(cuid())
+  invoiceId String
+  dataUrl   String
+  name      String?
+  createdAt DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, createdAt])
+}
+
+// One Square sync, for the history list in Settings. Counts only, never a sale.
+model SquareSyncRun {
+  id             String   @id @default(cuid())
+  connectionId   String
+  // "cron" | "manual"
+  trigger        String
+  startedAt      DateTime @default(now())
+  finishedAt     DateTime @default(now())
+  ordersRead     Int      @default(0)
+  daysWritten    Int      @default(0)
+  manualDaysKept Int      @default(0)
+  partial        Boolean  @default(false)
+  note           String?
+  error          String?
+
+  connection SquareConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, startedAt])
+}
+
+// A phone or computer an owner has allowed to send them notifications (for now:
+// "someone asked to join"). One row per browser install; the endpoint is the
+// push service's address for it, and is removed when that service says it is gone.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

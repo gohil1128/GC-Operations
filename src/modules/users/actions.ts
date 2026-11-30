@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/scope";
 import { requireOwner } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
+import { approveJoinRequest, declineJoinRequest } from "@/modules/users/approval";
 import { createResetToken, generatePassword, hashPassword } from "@/modules/auth/password";
 
 const inviteSchema = z.object({
@@ -269,6 +270,40 @@ export async function updateUserRoleAction(
     businessId: scope.businessId, userId: scope.userId,
     action: "user.role_change", entityType: "User", entityId: userId,
     diff: { from: user.role, to: role },
+  });
+  revalidatePath("/settings/users");
+  return { ok: true };
+}
+
+/*
+  Someone who signed in with Google asked to join this business. These two are
+  the owner's answer. Approving gives them the role chosen here (never OWNER by
+  this route: handing over ownership is a deliberate act, not a click on a
+  request from a stranger) and every location; declining removes them, and
+  since they never had access they have no records to untangle.
+*/
+export async function approveUserAction(userId: string, role: string): Promise<{ ok: true } | { error: string }> {
+  await requireOwner();
+  const scope = await getScope();
+  if (role !== "MANAGER" && role !== "STAFF") return { error: "Choose Manager or Staff." };
+  const res = await approveJoinRequest(prisma, scope.businessId, userId, role);
+  if ("error" in res) return res;
+  await writeAudit({
+    businessId: scope.businessId, userId: scope.userId,
+    action: "user.approve", entityType: "User", entityId: userId, diff: { email: res.email, role },
+  });
+  revalidatePath("/settings/users");
+  return { ok: true };
+}
+
+export async function declineUserAction(userId: string): Promise<{ ok: true } | { error: string }> {
+  await requireOwner();
+  const scope = await getScope();
+  const res = await declineJoinRequest(prisma, scope.businessId, userId);
+  if ("error" in res) return res;
+  await writeAudit({
+    businessId: scope.businessId, userId: scope.userId,
+    action: "user.decline", entityType: "User", entityId: userId, diff: { email: res.email },
   });
   revalidatePath("/settings/users");
   return { ok: true };

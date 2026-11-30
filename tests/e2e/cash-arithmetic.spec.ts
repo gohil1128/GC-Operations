@@ -107,7 +107,7 @@ test.describe("payouts move the till arithmetic", () => {
 
 test.describe("the business day follows the business", () => {
   test("a new close defaults to today where the business trades", async ({ page }) => {
-    await page.goto("/settings");
+    await page.goto("/settings/business");
     await page.waitForLoadState("networkidle");
     const tz = await page.locator("#biz-tz").inputValue();
 

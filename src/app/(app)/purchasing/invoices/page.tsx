@@ -1,13 +1,18 @@
+import { cn } from "@/lib/utils";
+import { EventMark } from "@/components/event-mark";
+import { AttachmentViewer, AttachmentMark } from "@/components/attachment-viewer";
 import Link from "next/link";
-import { AlertTriangle, Camera, FileText, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import { AlertTriangle, FileText, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { requireCapability } from "@/lib/scope";
 import { getActiveEvent, listAllEvents } from "@/modules/events/queries";
 import { listInvoices, listSuppliersForInvoice } from "@/modules/invoices/queries";
 import { PageHeader } from "@/components/page-header";
+import { SectionTabs } from "@/components/shell/section-tabs";
+import { Dismissible } from "@/components/dismissible";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { TableOnDesktop, MobileList, MobileRow, MobileField, MobileEmpty } from "@/components/mobile-list";
+import { TableOnDesktop } from "@/components/mobile-list";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteInvoiceAction } from "@/modules/invoices/actions";
 import { ReopenInvoiceButton } from "../_components/reopen-invoice-button";
@@ -135,6 +140,7 @@ export default async function InvoicesPage({
 
   return (
     <div>
+      <SectionTabs hub="invoices" role={scope.role} />
       <PageHeader
         eyebrow="Purchasing · Invoices"
         title="Invoice tracking"
@@ -142,12 +148,31 @@ export default async function InvoicesPage({
         actions={
           <>
             <ExportInvoicesButton count={sorted.length} />
-            <Button asChild variant="outline" size="sm"><Link href="/purchasing">All purchasing</Link></Button>
+            <Button asChild variant="outline" size="sm" className="max-sm:hidden"><Link href="/purchasing">All purchasing</Link></Button>
           </>
         }
       />
       <div className="mx-auto max-w-[1400px] px-4 pb-10 pt-5 sm:px-6 lg:px-8 space-y-4">
-        <StatTileRow>
+        {/* Phone: one slim line of figures. The four tiles are desktop only. */}
+        <div className="grid grid-cols-3 gap-2 lg:hidden">
+          <div className="min-w-0 rounded-2xl bg-card px-3 py-2">
+            <div className="text-[11px] text-muted-foreground">Total</div>
+            <div className="num truncate text-[15px] font-semibold">{formatMoney(totalSpend)}</div>
+          </div>
+          <div className="min-w-0 rounded-2xl bg-card px-3 py-2">
+            <div className="text-[11px] text-muted-foreground">Open · {openInvoices.length}</div>
+            <div className="num truncate text-[15px] font-semibold">{formatMoney(openTotal)}</div>
+          </div>
+          <Link
+            href={untaggedCount > 0 ? "/purchasing/invoices?untagged=1" : "/purchasing/invoices"}
+            className={cn("min-w-0 rounded-2xl px-3 py-2", untaggedCount > 0 ? "bg-warning-muted text-warning-ink" : "bg-card")}
+          >
+            <div className="text-[11px] opacity-75">No event</div>
+            <div className="num text-[15px] font-semibold">{untaggedCount}</div>
+          </Link>
+        </div>
+
+        <StatTileRow className="hidden lg:grid">
           <StatTile
             label="Total · all invoices"
             value={formatMoney(totalSpend)}
@@ -177,14 +202,19 @@ export default async function InvoicesPage({
         </StatTileRow>
 
         {belowSubtotal.length > 0 && (
-          <div className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-xs">
+          <Dismissible
+            id={`invoices-below-subtotal:${belowSubtotal.map((i) => i.id).sort().join(",")}`}
+            spacing="pt-0"
+            label="Dismiss this notice"
+            className="items-start gap-3 rounded-[18px] border border-warning-border bg-warning-muted px-4 py-3 text-xs text-warning-ink"
+          >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
-            <div className="space-y-1">
-              <p className="font-medium text-foreground">
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="font-semibold">
                 {belowSubtotal.length} invoice{belowSubtotal.length === 1 ? "" : "s"} total less
                 than the goods on {belowSubtotal.length === 1 ? "it" : "them"}
               </p>
-              <p className="leading-relaxed text-muted-foreground">
+              <p className="leading-relaxed opacity-90">
                 The total is worked out as amount before tax, plus GST, PST and shipping, less the
                 rebate — so a total under the subtotal means the rebate is bigger than the tax and
                 shipping put together. Right for a discounted bill, wrong for a rebate typed into
@@ -194,7 +224,7 @@ export default async function InvoicesPage({
                     {n > 0 && ", "}
                     <Link
                       href={`/purchasing/invoices/${i.id}`}
-                      className="font-medium text-foreground underline underline-offset-2"
+                      className="font-medium underline underline-offset-2"
                     >
                       {i.supplier.name}
                     </Link>
@@ -203,7 +233,7 @@ export default async function InvoicesPage({
                 {belowSubtotal.length > 6 && <> and {belowSubtotal.length - 6} more</>}.
               </p>
             </div>
-          </div>
+          </Dismissible>
         )}
 
         {/* Keyed to the resolved event: if the header's cookie changes (its
@@ -263,7 +293,7 @@ export default async function InvoicesPage({
                       <Badge variant="brand">All events</Badge>
                     ) : i.event ? (
                       <span className="inline-flex items-center gap-1.5 text-xs">
-                        <span className="h-2 w-2 rounded-full ring-1 ring-inset ring-foreground/25" style={{ backgroundColor: i.event.color ?? "hsl(var(--muted-foreground))" }} />
+                        <EventMark name={i.event.name} size="xs" />
                         {i.event.name}
                       </span>
                     ) : (
@@ -301,15 +331,15 @@ export default async function InvoicesPage({
                   <TableCell className="text-muted-foreground text-xs">{i.createdBy.name}</TableCell>
                   <TableCell className="text-center">
                     {i.hasImage ? (
-                      <a
-                        href={`/api/purchasing/invoices/${i.id}/photo`}
-                        target="_blank"
-                        rel="noreferrer"
-                        title="Open invoice photo"
+                      <AttachmentViewer
+                        invoiceId={i.id}
+                        label={`View the ${i.supplier.name} invoice`}
+                        title={`${i.supplier.name} · ${fmtDate(i.invoiceDate)}`}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-brand hover:bg-brand/10 transition-colors"
                       >
-                        <Camera className="h-4 w-4" />
-                      </a>
+                        <AttachmentMark className="h-[18px] w-[18px]" />
+                        {i.fileCount > 1 && <span className="num ml-0.5 text-[10px] font-semibold">{i.fileCount}</span>}
+                      </AttachmentViewer>
                     ) : (
                       <span className="text-2xs text-muted-foreground/50">—</span>
                     )}
@@ -339,79 +369,66 @@ export default async function InvoicesPage({
           </Table>
         </TableOnDesktop>
 
-        {/* Cards take no href: each row owns actions (photo, re-open, delete),
-            which cannot be nested inside a link — the supplier name is the link. */}
-        <MobileList>
-          {sorted.map((i) => (
-            <MobileRow
-              key={i.id}
-              title={
-                <>
-                  <Link href={`/purchasing/invoices/${i.id}`} className="hover:underline">
-                    {i.supplier.name}
-                  </Link>
-                  {i.mailMessage && (
-                      <Badge variant="muted" className="ml-2 align-middle" title="Logged from an email — check it against the attached document">
-                        Email
-                      </Badge>
-                    )}
-                </>
-              }
-              subtitle={fmtDate(i.invoiceDate)}
-              meta={formatMoney(i.totalCents)}
-              badges={
-                <>
-                  {i.closedAt ? <Badge variant="success">Closed</Badge> : <Badge variant="muted">Open</Badge>}
-                  {i.appliesToAllEvents ? (
-                    <Badge variant="brand">All events</Badge>
-                  ) : i.event ? (
-                    <Badge variant="muted">
-                      <span className="h-2 w-2 rounded-full ring-1 ring-inset ring-foreground/25" style={{ backgroundColor: i.event.color ?? "hsl(var(--muted-foreground))" }} />
-                      {i.event.name}
-                    </Badge>
-                  ) : (
-                    <Badge variant="muted">No event</Badge>
-                  )}
-                  {i.category && <Badge variant="muted">{i.category}</Badge>}
-                  <span className="ml-auto flex items-center gap-1">
-                    {i.hasImage && (
-                      <a
-                        href={`/api/purchasing/invoices/${i.id}/photo`}
-                        target="_blank"
-                        rel="noreferrer"
-                        title="Open invoice photo"
-                        className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-2xs font-semibold text-brand hover:bg-brand/10 transition-colors"
-                      >
-                        <Camera className="h-3.5 w-3.5" /> Photo
-                      </a>
-                    )}
-                    {i.closedAt && <ReopenInvoiceButton id={i.id} />}
-                    <DeleteButton
-                      action={deleteInvoiceAction.bind(null, i.id)}
-                      itemLabel="invoice"
-                      itemName={`${i.supplier.name} · ${fmtDate(i.invoiceDate)}`}
-                      confirmText={`This will delete the ${i.supplier.name} invoice from ${fmtDate(i.invoiceDate)} and REVERSE its inventory impact (subtract ${i._count.items} items' quantities from on-hand).`}
-                    />
-                  </span>
-                </>
-              }
+        {/* Phone: a plain list, newest first on screen. Each row is one tap to the
+            invoice, where the photo, re-open and delete live. */}
+        <div className="overflow-hidden rounded-3xl bg-card lg:hidden">
+          {sorted.map((i, n) => (
+            <div key={i.id} className={cn("flex items-center", n > 0 && "border-t border-border-soft")}>
+            <Link
+              href={`/purchasing/invoices/${i.id}`}
+              className="lg-press flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-2"
             >
-              <MobileField label="Received" value={fmtDate(i.dateReceived)} />
-              <MobileField label="Items" value={i._count.items} />
-              <MobileField label="Subtotal" value={formatMoney(i.subtotalCents)} />
-              <MobileField label="Created by" value={i.createdBy.name} />
-            </MobileRow>
+              {i.event && !i.appliesToAllEvents ? (
+                <EventMark name={i.event.name} size="md" />
+              ) : (
+                <span aria-hidden className="grid h-8 min-w-8 shrink-0 place-items-center rounded-[10px] bg-muted text-muted-foreground">
+                  <FileText className="h-4 w-4" />
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold leading-tight">{i.supplier.name}</span>
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                  {fmtDate(i.invoiceDate)}
+                  {i.appliesToAllEvents ? " · All events" : i.event ? ` · ${i.event.name}` : " · No event"}
+                  {i.category ? ` · ${i.category}` : ""}
+                </span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span className={cn("num block text-[15px] font-semibold", isBelowSubtotal(i) && "text-warning")}>{formatMoney(i.totalCents)}</span>
+                <span className={cn("block text-[11px]", i.closedAt ? "text-muted-foreground" : "font-medium text-brand-ink")}>
+                  {i.closedAt ? "Closed" : "Open"}{i.mailMessage ? " · Email" : ""}
+                </span>
+              </span>
+            </Link>
+            {/* The attached photo or PDF, one tap from the list, viewed in place. */}
+            {i.hasImage ? (
+              <AttachmentViewer
+                invoiceId={i.id}
+                label={`View the ${i.supplier.name} invoice`}
+                title={`${i.supplier.name} · ${fmtDate(i.invoiceDate)}`}
+                className="mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <span className="relative">
+                  <AttachmentMark className="h-5 w-5" />
+                  {i.fileCount > 1 && (
+                    <span className="num absolute -right-2 -top-1.5 rounded-full bg-card px-1 text-[10px] font-semibold leading-tight text-foreground ring-1 ring-border-soft">{i.fileCount}</span>
+                  )}
+                </span>
+              </AttachmentViewer>
+            ) : (
+              <span aria-hidden className="mr-2 w-10 shrink-0" />
+            )}
+            </div>
           ))}
           {sorted.length === 0 && (
-            <MobileEmpty>
-              <FileText className="h-6 w-6 mx-auto mb-2 opacity-40" />
+            <div className="px-4 py-10 text-center text-sm text-muted-foreground">
+              <FileText className="mx-auto mb-2 h-6 w-6 opacity-40" />
               {activeFilterCount > 0
-                ? "No invoices match the current filters. Adjust filters above."
-                : <>No invoices yet. Use <Link href="/purchasing" className="underline">Purchasing → New invoice</Link> to create one.</>
-              }
-            </MobileEmpty>
+                ? "No invoices match the current filters."
+                : <>No invoices yet. Use <Link href="/purchasing" className="underline">Purchasing → New invoice</Link> to create one.</>}
+            </div>
           )}
-        </MobileList>
+        </div>
       </div>
     </div>
   );
