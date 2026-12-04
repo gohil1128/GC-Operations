@@ -328,32 +328,23 @@ export default async function DashboardPage({
       <div className={cn("mt-7 grid gap-5", show("pnl") && railCards > 0 && "lg:grid-cols-[minmax(0,1fr)_300px]")}>
         {show("pnl") && (
         <section className="min-w-0">
-          <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <header className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-1.5 font-display text-xl font-semibold">
-              Profit &amp; loss statement
+              Profit &amp; loss
               {/* The tiny lock: add a personal PIN here, or re-lock. Not shown while locked. */}
               {!pnlLocked && <PnlLock userId={scope.userId} />}
             </h2>
             {/* Not rendered rather than CSS-hidden: a locked page should not
                 carry a live link to its own export, even an invisible one. */}
             {!pnlLocked && (
-            <div className="flex shrink-0 items-center gap-5">
-              {/* The statement's column headings already open an event, but
-                  that isn't discoverable — this names the destination. */}
-              <Link
-                href="/events"
-                className="relative inline-flex items-center gap-1 text-xs font-medium text-muted-foreground after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] hover:text-foreground hover:underline"
-              >
-                Browse events
-              </Link>
               <a
                 href="/api/exports/pnl"
-                className="relative inline-flex items-center gap-1 text-xs font-medium text-muted-foreground after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] hover:text-foreground hover:underline"
+                aria-label="Download the profit and loss CSV"
+                title="Download CSV"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                Export CSV
-                <Download className="h-3 w-3" aria-hidden />
+                <Download className="h-4 w-4" aria-hidden />
               </a>
-            </div>
             )}
           </header>
           <div className="mt-3.5">

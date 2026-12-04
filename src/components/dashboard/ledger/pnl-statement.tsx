@@ -315,12 +315,11 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold leading-tight" title={c.name}>{c.name}</span>
                   <span className="num mt-0.5 block truncate text-xs text-muted-foreground">
-                    {money(c.netSalesCents)} sales · {c.txns.toLocaleString()} txns
+                    {c.netSalesCents > 0 ? `${money(c.netSalesCents)} sales · ${formatPercent(c.marginPct)} margin` : "No sales yet"}
                   </span>
                 </span>
-                <span className="shrink-0 text-right">
-                  <span className={cn("num block text-[15px] font-semibold", signTone(c.profitCents))}>{formatMoney(c.profitCents, { signed: true })}</span>
-                  <span className="num block text-[11px] text-muted-foreground">{formatPercent(c.marginPct)}</span>
+                <span className={cn("num shrink-0 text-right text-[15px] font-semibold", signTone(c.profitCents))}>
+                  {formatMoney(c.profitCents, { signed: true })}
                 </span>
               </>
             }
