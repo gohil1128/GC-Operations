@@ -81,6 +81,10 @@ export async function updateIngredientAction(id: string, formData: FormData) {
         reorderQty: parsed.reorderQty,
         supplierId: await ownedId("supplier", scope.businessId, parsed.supplierId) || null,
         lastCostCents: toCents(parsed.lastCostDollars),
+        // A cost typed in here is a correction, and every costing figure
+        // (recipes, margins, variance, stock value) reads the average — so a
+        // changed cost resets it, or the fix would never show anywhere.
+        ...(toCents(parsed.lastCostDollars) !== existing.lastCostCents ? { avgCostCents: toCents(parsed.lastCostDollars) } : {}),
         ...(onHandDelta !== 0 ? { onHand: onHandNext! } : {}),
       },
     });

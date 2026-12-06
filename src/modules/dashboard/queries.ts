@@ -165,18 +165,29 @@ export async function getDashboard(params: {
  * from zero is a meaningless percentage.
  */
 export async function getPriorNetSales(
+  businessId: string,
   locationId: string,
-  range: { start: Date; end: Date },
-): Promise<number | null> {
-  const span = range.end.getTime() - range.start.getTime();
-  const priorEnd = new Date(range.start.getTime() - 1);
-  const priorStart = new Date(priorEnd.getTime() - span);
-  const agg = await prisma.dailySales.aggregate({
-    where: { locationId, businessDate: { gte: priorStart, lte: priorEnd } },
-    _sum: { netSalesCents: true },
+  eventId: string | null,
+): Promise<{ cents: number; label: string } | null> {
+  /*
+    The Overview is scoped by event, and its range is all-time, so "the
+    preceding window of the same length" was 1900–1999: always empty, so the
+    comparison never showed. For one event the meaningful comparison is the
+    event before it; for all events there is no earlier period, and the
+    Overview says so.
+  */
+  if (!eventId) return null;
+  const event = await prisma.event.findFirst({ where: { id: eventId, businessId }, select: { startDate: true } });
+  if (!event) return null;
+  const prev = await prisma.event.findFirst({
+    where: { businessId, id: { not: eventId }, startDate: { lt: event.startDate }, dailySales: { some: { locationId } } },
+    orderBy: [{ startDate: "desc" }, { id: "desc" }],
+    select: { id: true, name: true },
   });
+  if (!prev) return null;
+  const agg = await prisma.dailySales.aggregate({ where: { locationId, eventId: prev.id }, _sum: { netSalesCents: true } });
   const cents = agg._sum.netSalesCents ?? 0;
-  return cents > 0 ? cents : null;
+  return cents > 0 ? { cents, label: prev.name } : null;
 }
 
 /*

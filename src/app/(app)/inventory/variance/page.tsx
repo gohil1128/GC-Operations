@@ -38,7 +38,7 @@ export default async function VariancePage() {
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <Tile label="Items counted" value={String(report.lines.length)} />
-              <Tile label="Total variance ($)" value={formatMoney(report.totalVarianceCostCents)} tone="bad" />
+              <Tile label="Net variance ($)" value={formatMoney(report.totalVarianceCostCents, { signed: true })} tone={report.totalVarianceCostCents < 0 ? "bad" : report.totalVarianceCostCents > 0 ? "good" : "neutral"} />
               <Tile label="Negative lines" value={String(report.lines.filter((l) => l.variance < 0).length)} tone="bad" />
               <Tile label="Positive lines" value={String(report.lines.filter((l) => l.variance > 0).length)} tone="warn" />
             </div>

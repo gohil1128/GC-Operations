@@ -4,6 +4,7 @@ import { AttachmentViewer, AttachmentMark } from "@/components/attachment-viewer
 import Link from "next/link";
 import { AlertTriangle, FileText, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { requireCapability } from "@/lib/scope";
+import { shareOf } from "@/lib/split";
 import { getActiveEvent, listAllEvents } from "@/modules/events/queries";
 import { listInvoices, listSuppliersForInvoice } from "@/modules/invoices/queries";
 import { PageHeader } from "@/components/page-header";
@@ -87,9 +88,18 @@ export default async function InvoicesPage({
     }
   });
 
-  const totalSpend = sorted.reduce((a, i) => a + i.totalCents, 0);
+  /*
+    Filtered to one event, a shared ("all events") invoice counts at that
+    event's share — the same figure the event's P&L uses — not at full value,
+    which made the list total disagree with the statement.
+  */
+  const ordered = [...events].sort((x, y) => x.startDate.getTime() - y.startDate.getTime() || (x.id < y.id ? -1 : 1));
+  const shareIdx = eventIdFilter ? ordered.findIndex((e) => e.id === eventIdFilter) : -1;
+  const counted = (i: (typeof sorted)[number]) =>
+    shareIdx >= 0 && i.appliesToAllEvents ? shareOf(i.totalCents, ordered.length, shareIdx) : i.totalCents;
+  const totalSpend = sorted.reduce((a, i) => a + counted(i), 0);
   const openInvoices = sorted.filter((i) => !i.closedAt);
-  const openTotal = openInvoices.reduce((a, i) => a + i.totalCents, 0);
+  const openTotal = openInvoices.reduce((a, i) => a + counted(i), 0);
   const untaggedCount = allInvoices.filter((i) => !i.event && !i.appliesToAllEvents).length;
   /*
     Bills that came to less than the goods on them. Almost always a rebate in

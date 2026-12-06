@@ -72,7 +72,7 @@ export async function getSalesBreakdown(params: {
     input; an item that changed category mid-life arrives as two groups and is
     merged below, exactly as it was when the rows were merged one by one.
   */
-  const [groups, tradingDays, costs] = await Promise.all([
+  const [groups, tradingDays, costs, dayTotals] = await Promise.all([
     prisma.salesItem.groupBy({
       by: ["itemName", "category"],
       where: {
@@ -93,6 +93,18 @@ export async function getSalesBreakdown(params: {
       },
     }),
     getItemCosts(params.locationId),
+    // The day totals for the same scope — what Home and Reports call net
+    // sales. Items only exist for days that came with an item breakdown, so
+    // the two can differ, and the page says by how much rather than showing
+    // two different "net sales" under the same label.
+    prisma.dailySales.aggregate({
+      where: {
+        locationId: params.locationId,
+        businessDate: { gte: params.from, lte: params.to },
+        ...(params.eventId ? { eventId: params.eventId } : {}),
+      },
+      _sum: { netSalesCents: true },
+    }),
   ]);
 
   const byItem = new Map<string, ItemRow>();
@@ -236,6 +248,7 @@ export async function getSalesBreakdown(params: {
     byCategory,
     totals: {
       netSalesCents: totalCents,
+      dayNetSalesCents: dayTotals._sum.netSalesCents ?? 0,
       qty: totalQty,
       txCount: totalTx,
       itemCount: all.length,

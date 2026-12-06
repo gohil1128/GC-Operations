@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { convertUnits } from "@/lib/units";
+import { batchCost } from "@/lib/bom-cost";
 
 /*
   What one sold unit costs to make.
@@ -15,22 +15,12 @@ import { convertUnits } from "@/lib/units";
   the yield. Dividing is what makes this comparable to a unit's selling price.
 */
 
-function bomLineCents(ri: {
-  qty: number;
-  unit: string;
-  ingredient: { unit: string; avgCostCents: number };
-}): number {
-  const conv = convertUnits(ri.qty, ri.unit, ri.ingredient.unit);
-  const effectiveQty = conv !== null ? conv : ri.qty;
-  return Math.round(effectiveQty * ri.ingredient.avgCostCents);
-}
-
 export type ItemCost = {
   recipeId: string;
   recipeName: string;
   /** Cost of one sold unit, i.e. the whole batch divided by its yield. */
   unitCostCents: number;
-  /** True when the recipe exists but has no ingredients priced against it. */
+  /** True when the recipe has nothing priced, or a line that could not be priced. */
   unpriced: boolean;
 };
 
@@ -40,7 +30,7 @@ export async function getItemCosts(locationId: string): Promise<Map<string, Item
     where: { locationId },
     include: {
       recipe: {
-        include: { ingredients: { include: { ingredient: true } } },
+        include: { ingredients: { include: { ingredient: { include: { conversions: true } } } } },
       },
     },
   });
@@ -48,15 +38,20 @@ export async function getItemCosts(locationId: string): Promise<Map<string, Item
   const out = new Map<string, ItemCost>();
   for (const link of links) {
     const r = link.recipe;
-    const batchCents = r.ingredients.reduce((acc, ri) => acc + bomLineCents(ri), 0);
+    const batch = batchCost(r.ingredients);
+    const batchCents = batch.cents;
     // yieldQty is validated above zero on the way in, but a bad row must not
     // turn into a division by zero that silently reports an infinite margin.
     const yieldQty = r.yieldQty > 0 ? r.yieldQty : 1;
     out.set(link.itemName.toLowerCase(), {
       recipeId: r.id,
       recipeName: r.name,
-      unitCostCents: Math.round(batchCents / yieldQty),
-      unpriced: batchCents === 0,
+      // Not rounded here: it is multiplied by every unit sold, and rounding
+      // first scaled the error by the quantity. Callers round their totals.
+      unitCostCents: batchCents / yieldQty,
+      // A recipe with a line that could not be priced is not costed: a partial
+      // cost would report a margin better than the real one.
+      unpriced: batchCents === 0 || batch.unpricedLines > 0,
     });
   }
   return out;

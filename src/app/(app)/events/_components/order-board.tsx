@@ -120,7 +120,7 @@ function Ticket({ event }: { event: BoardEvent }) {
         {traded ? (
           <>
             <span className={cn("num block text-[15px] font-semibold", tone)}>{formatMoney(profit, { signed: true })}</span>
-            <span className="num block text-[11px] text-board-dim">{formatPercent(column?.marginPct ?? 0)}</span>
+            <span className="num block text-[11px] text-board-dim">{column && column.netSalesCents > 0 ? formatPercent(column.marginPct) : "—"}</span>
           </>
         ) : (
           <span className={cn("block text-xs font-medium", tone)}>{STATUS_LABELS[status]}</span>

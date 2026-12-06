@@ -1,4 +1,5 @@
 "use server";
+import { instantFromWallTime } from "@/lib/date";
 import { revalidatePath } from "next/cache";
 import { differenceInMinutes } from "date-fns";
 import { prisma } from "@/lib/prisma";
@@ -41,8 +42,16 @@ export async function createShiftAction(payload: unknown) {
   // A shift carries the employee's pay rate into the labor report, so an
   // unowned id would price this business's labour off another one's wages.
   const employeeId = await requiredOwnedId("employee", scope.businessId, parsed.employeeId);
-  const start = new Date(parsed.start);
-  const end = new Date(parsed.end);
+  const employee = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { hourlyRateCents: true } });
+  /*
+    The grid sends wall-clock times ("2026-11-14T17:00") with no zone. They
+    were parsed as UTC, so a 5pm shift was stored as 5pm UTC and the grid,
+    which shows times where the business is, displayed it as noon in Toronto.
+    They are now read as the business's own local time.
+  */
+  const tz = (await prisma.business.findUnique({ where: { id: scope.businessId }, select: { timezone: true } }))?.timezone ?? "UTC";
+  const start = instantFromWallTime(parsed.start, tz);
+  const end = instantFromWallTime(parsed.end, tz);
   if (end <= start) throw new Error("End must be after start");
   const minutes = differenceInMinutes(end, start);
   const s = await prisma.shift.create({
@@ -52,6 +61,9 @@ export async function createShiftAction(payload: unknown) {
       position: parsed.position,
       start, end,
       scheduledMinutes: minutes,
+      // The wage today, kept with the shift: a raise next month must not
+      // reprice this one, or every past event's profit moves.
+      hourlyRateCents: employee.hourlyRateCents,
       notes: parsed.notes ?? null,
     },
   });
@@ -74,11 +86,26 @@ export async function deleteEmployeeAction(id: string) {
   const scope = await getScope();
   const e = await prisma.employee.findFirst({ where: { id, businessId: scope.businessId } });
   if (!e) throw new Error("Not found");
-  // Shifts and TimeEntry: cascade shifts manually, TimeEntry cascades on Shift
-  await prisma.$transaction([
-    prisma.shift.deleteMany({ where: { employeeId: id } }),
-    prisma.employee.delete({ where: { id } }),
-  ]);
+  /*
+    Someone who has worked cannot be deleted without deleting their worked
+    shifts, and those are labour cost in past events: removing them raised
+    every one of those events' profit. So a person with past shifts is
+    archived (inactive, upcoming shifts dropped) and their history stays.
+    Someone who never worked is deleted as before.
+  */
+  const now = new Date();
+  const worked = await prisma.shift.count({ where: { employeeId: id, start: { lt: now } } });
+  if (worked > 0) {
+    await prisma.$transaction([
+      prisma.shift.deleteMany({ where: { employeeId: id, start: { gte: now } } }),
+      prisma.employee.update({ where: { id }, data: { isActive: false } }),
+    ]);
+  } else {
+    await prisma.$transaction([
+      prisma.shift.deleteMany({ where: { employeeId: id } }),
+      prisma.employee.delete({ where: { id } }),
+    ]);
+  }
   await writeAudit({ businessId: scope.businessId, userId: scope.userId, action: "employee.delete", entityType: "Employee", entityId: id, diff: { name: e.name } });
   revalidatePath("/labor/employees");
   revalidatePath("/labor");

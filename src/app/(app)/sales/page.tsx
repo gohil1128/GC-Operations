@@ -108,7 +108,7 @@ export default async function SalesPage({
         {/* Phone: one slim line of figures, then the items. The big blocks below are desktop. */}
         <div className="grid grid-cols-3 gap-2 lg:hidden">
           <div className="min-w-0 rounded-2xl bg-card px-3 py-2">
-            <div className="text-[11px] text-muted-foreground">Net sales</div>
+            <div className="text-[11px] text-muted-foreground">Item sales</div>
             <div className="num truncate text-[15px] font-semibold">{formatMoney(data.totals.netSalesCents)}</div>
           </div>
           <div className="min-w-0 rounded-2xl bg-card px-3 py-2">
@@ -146,8 +146,15 @@ export default async function SalesPage({
           </div>
         )}
 
+        {data.totals.dayNetSalesCents - data.totals.netSalesCents > 100 && (
+          <p className="text-xs text-muted-foreground">
+            Items cover {formatMoney(data.totals.netSalesCents)} of {formatMoney(data.totals.dayNetSalesCents)} net sales — the rest is on days
+            that came in without an item breakdown.
+          </p>
+        )}
+
         <StatTileRow className="max-lg:hidden">
-          <StatTile label="Net sales" value={formatMoney(data.totals.netSalesCents)} />
+          <StatTile label="Item sales" value={formatMoney(data.totals.netSalesCents)} />
           <StatTile label="Units sold" value={qtyFmt(data.totals.qty)} />
           <StatTile
             label="Gross profit"

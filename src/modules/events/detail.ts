@@ -1,5 +1,6 @@
+import { shareOf } from "@/lib/split";
 import { prisma } from "@/lib/prisma";
-import { endOfDay, startOfDay } from "@/lib/date";
+import { endOfDay, startOfDay, businessDaysWindow } from "@/lib/date";
 import { pnlByEvent, type PnlColumn } from "@/modules/reports/queries";
 
 /*
@@ -29,8 +30,12 @@ export async function getEventDetail(businessId: string, locationId: string, eve
 
   const from = startOfDay(event.startDate);
   const to = endOfDay(event.endDate);
+  const tz = (await prisma.business.findUnique({ where: { id: businessId }, select: { timezone: true } }))?.timezone ?? "UTC";
+  // Shifts are real instants: take the event's days where the business is,
+  // as the P&L does, so the page lists the same shifts the statement costs.
+  const shiftWindow = businessDaysWindow(event.startDate, event.endDate, tz);
 
-  const [sales, itemRows, invoices, sharedInvoices, expenses, cashCloses, assets, shifts, eventCount, pnl] =
+  const [sales, itemRows, invoices, sharedInvoices, expenses, cashCloses, assets, shifts, allEvents, pnl] =
     await Promise.all([
       prisma.dailySales.findMany({
         where: { locationId, eventId },
@@ -88,17 +93,18 @@ export async function getEventDetail(businessId: string, locationId: string, eve
       }),
       // Labor is date-derived, not tagged — see the note at the top.
       prisma.shift.findMany({
-        where: { locationId, start: { gte: from, lte: to } },
+        where: { locationId, start: { gte: shiftWindow.start, lte: shiftWindow.end } },
         select: {
           id: true,
           start: true,
           scheduledMinutes: true,
           timeEntry: { select: { actualMinutes: true } },
+          hourlyRateCents: true,
           employee: { select: { name: true, hourlyRateCents: true } },
         },
         orderBy: { start: "asc" },
       }),
-      prisma.event.count({ where: { businessId } }),
+      prisma.event.findMany({ where: { businessId }, select: { id: true }, orderBy: [{ startDate: "asc" }, { id: "asc" }] }),
       pnlByEvent(businessId, locationId),
     ]);
 
@@ -117,7 +123,7 @@ export async function getEventDetail(businessId: string, locationId: string, eve
   const items = [...byItem.values()].sort((a, b) => b.netSalesCents - a.netSalesCents);
 
   const shiftCost = (s: (typeof shifts)[number]) =>
-    Math.round(((s.timeEntry?.actualMinutes ?? s.scheduledMinutes) / 60) * s.employee.hourlyRateCents);
+    Math.round(((s.timeEntry?.actualMinutes ?? s.scheduledMinutes) / 60) * (s.hourlyRateCents ?? s.employee.hourlyRateCents));
   const labor = shifts.map((s) => ({
     id: s.id,
     start: s.start,
@@ -129,11 +135,9 @@ export async function getEventDetail(businessId: string, locationId: string, eve
 
   // Mirrors pnlByEvent's split so the shared figure on this page and the COGS
   // line in the statement are the same number.
-  const shareDiv = Math.max(1, eventCount);
-  const sharedShareCents = sharedInvoices.reduce(
-    (a, r) => a + Math.round(r.totalCents / shareDiv),
-    0,
-  );
+  const shareDiv = Math.max(1, allEvents.length);
+  const shareIndex = Math.max(0, allEvents.findIndex((e) => e.id === eventId));
+  const sharedShareCents = sharedInvoices.reduce((a, r) => a + shareOf(r.totalCents, shareDiv, shareIndex), 0);
 
   const column: PnlColumn | null = pnl.find((c) => c.key === eventId) ?? null;
 

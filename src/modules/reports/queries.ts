@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import { splitInvoiceCosts } from "./cost-classes";
-import { lastNDays, dayRange, fmtDate, startOfDay } from "@/lib/date";
+import { classifyInvoice, splitInvoiceCosts } from "./cost-classes";
+import { lastNDays, dayRange, fmtDate, startOfDay, businessDaysWindow } from "@/lib/date";
 import { safeDivide } from "@/lib/money";
+import { shareOf } from "@/lib/split";
 
 export async function dailySummary(locationId: string, days: number) {
   const { from, to } = lastNDays(days);
-  const [sales, shifts, closes, usage] = await Promise.all([
+  const [sales, shifts, closes, usage, invoices, location] = await Promise.all([
     prisma.dailySales.findMany({ where: { locationId, businessDate: { gte: from, lte: to } }, orderBy: { businessDate: "asc" } }),
     prisma.shift.findMany({ where: { locationId, start: { gte: from, lte: to } }, include: { employee: true, timeEntry: true } }),
     prisma.cashClose.findMany({ where: { locationId, businessDate: { gte: from, lte: to } } }),
@@ -13,7 +14,20 @@ export async function dailySummary(locationId: string, days: number) {
       where: { locationId, occurredAt: { gte: from, lte: to }, type: "USAGE" },
       include: { ingredient: true },
     }),
+    prisma.invoice.findMany({
+      where: { locationId, invoiceDate: { gte: from, lte: to } },
+      select: { invoiceDate: true, totalCents: true, category: true },
+    }),
+    prisma.location.findUnique({ where: { id: locationId }, select: { business: { select: { opexInvoiceCategories: true } } } }),
   ]);
+  /*
+    Food cost came only from USAGE stock movements, which nothing in the app
+    records (sales are not depleted against recipes), so Food % read 0.0% for
+    every real week. Without usage it now comes from the cost-of-goods
+    invoices dated that day — the same figure the P&L charges.
+  */
+  const opexCategories = location?.business.opexInvoiceCategories ?? [];
+  const foodFromInvoices = usage.length === 0;
 
   const days_ = dayRange(from, to);
   return days_.map((d) => {
@@ -22,8 +36,12 @@ export async function dailySummary(locationId: string, days: number) {
     const close = closes.find((c) => startOfDay(c.businessDate).toISOString() === key);
     const dayShifts = shifts.filter((s) => startOfDay(s.start).toISOString() === key);
     const dayUsage = usage.filter((m) => startOfDay(m.occurredAt).toISOString() === key);
-    const laborCents = dayShifts.reduce((a, s) => a + Math.round(((s.timeEntry?.actualMinutes ?? s.scheduledMinutes) / 60) * s.employee.hourlyRateCents), 0);
-    const foodCents = dayUsage.reduce((a, m) => a + Math.round(Math.abs(m.qty) * m.ingredient.avgCostCents), 0);
+    const laborCents = dayShifts.reduce((a, s) => a + Math.round(((s.timeEntry?.actualMinutes ?? s.scheduledMinutes) / 60) * (s.hourlyRateCents ?? s.employee.hourlyRateCents)), 0);
+    const foodCents = foodFromInvoices
+      ? invoices
+          .filter((i) => startOfDay(i.invoiceDate).toISOString() === key && classifyInvoice(i.category, opexCategories) === "cogs")
+          .reduce((a, i) => a + i.totalCents, 0)
+      : dayUsage.reduce((a, m) => a + Math.round(Math.abs(m.qty) * m.ingredient.avgCostCents), 0);
     const net = sale?.netSalesCents ?? 0;
     return {
       date: fmtDate(d),
@@ -73,8 +91,11 @@ export async function purchaseSpendByPeriod(locationId: string, days: number) {
   // Invoices are the operator's actual bills; POs cover anything ordered but
   // not yet invoiced. Both count toward supplier spend.
   const [pos, invoices] = await Promise.all([
+    // A PO counts only while it is a real order not yet billed: drafts and
+    // cancelled orders are not spend, and an invoiced PO is already counted
+    // through its invoice (it was counted twice).
     prisma.purchaseOrder.findMany({
-      where: { locationId, orderedAt: { gte: from, lte: to } },
+      where: { locationId, orderedAt: { gte: from, lte: to }, status: { in: ["SENT", "RECEIVED"] }, invoices: { none: {} } },
       include: { supplier: { select: { name: true } } },
     }),
     prisma.invoice.findMany({
@@ -260,12 +281,13 @@ export async function pnlByEvent(
   const [business, allEvents, sales, invoices, expenses, shifts] = await Promise.all([
     prisma.business.findUnique({
       where: { id: businessId },
-      select: { opexInvoiceCategories: true },
+      select: { opexInvoiceCategories: true, timezone: true },
     }),
     prisma.event.findMany({
       where: { businessId },
       select: { id: true, name: true, color: true, startDate: true, endDate: true, feeCents: true },
-      orderBy: { startDate: "asc" },
+      // id breaks ties so every page agrees on which event gets a leftover cent.
+      orderBy: [{ startDate: "asc" }, { id: "asc" }],
     }),
     prisma.dailySales.findMany({
       where: { locationId, ...(within ? { businessDate: within } : {}) },
@@ -284,6 +306,7 @@ export async function pnlByEvent(
       select: {
         start: true,
         scheduledMinutes: true,
+        hourlyRateCents: true,
         timeEntry: { select: { actualMinutes: true } },
         employee: { select: { hourlyRateCents: true } },
       },
@@ -302,7 +325,7 @@ export async function pnlByEvent(
     !range || (e.startDate >= range.start && e.startDate <= range.end) ? e.feeCents : 0;
 
   const shiftCost = (s: (typeof shifts)[number]) =>
-    Math.round(((s.timeEntry?.actualMinutes ?? s.scheduledMinutes) / 60) * s.employee.hourlyRateCents);
+    Math.round(((s.timeEntry?.actualMinutes ?? s.scheduledMinutes) / 60) * (s.hourlyRateCents ?? s.employee.hourlyRateCents));
 
   const opexCategories = business?.opexInvoiceCategories ?? [];
   const shareDiv = Math.max(1, events.length);
@@ -316,10 +339,13 @@ export async function pnlByEvent(
     const s = matchTag(sales);
     // Shared "all events" invoices join every event column at 1/N; the
     // overall column includes them once at full value.
+    // Each event's share of a shared invoice, split so the shares add back up
+    // to the invoice exactly (see lib/split.ts).
+    const shareIndex = filter.eventId ? events.findIndex((e) => e.id === filter.eventId) : -1;
     const inv = filter.eventId
       ? invoices
           .filter((r) => r.eventId === filter.eventId || r.appliesToAllEvents)
-          .map((r) => (r.appliesToAllEvents ? { ...r, totalCents: Math.round(r.totalCents / shareDiv) } : r))
+          .map((r) => (r.appliesToAllEvents ? { ...r, totalCents: shareOf(r.totalCents, shareDiv, shareIndex) } : r))
       : invoices;
     const exp = matchTag(expenses);
     const lab = filter.window
@@ -352,7 +378,7 @@ export async function pnlByEvent(
   const columns = events.map((e) =>
     build(e.id, e.name, e.color, {
       eventId: e.id,
-      window: { start: e.startDate, end: new Date(e.endDate.getTime() + 24 * 60 * 60 * 1000 - 1) },
+      window: businessDaysWindow(e.startDate, e.endDate, business?.timezone ?? "UTC"),
       feeCents: feeFor(e),
     }),
   );

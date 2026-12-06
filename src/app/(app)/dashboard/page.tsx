@@ -107,7 +107,7 @@ export default async function DashboardPage({
     pnlByEvent(scope.businessId, scope.locationId, { start: range.start, end: range.end }),
     getInvoiceTracking(scope.locationId),
     listOpenInvoicesDue(scope.locationId, 3),
-    getPriorNetSales(scope.locationId, { start: range.start, end: range.end }),
+    getPriorNetSales(scope.businessId, scope.locationId, range.eventId ?? null),
     listUpcomingEvents(scope.businessId, now, 3),
     findUncountedDrawers(scope.locationId),
   ]);
@@ -149,7 +149,7 @@ export default async function DashboardPage({
   const profitCents = focus?.profitCents ?? 0;
   const txns = focus?.txns ?? 0;
 
-  const deltaPct = priorNetSales ? ((netSalesCents - priorNetSales) / priorNetSales) * 100 : null;
+  const deltaPct = priorNetSales ? ((netSalesCents - priorNetSales.cents) / priorNetSales.cents) * 100 : null;
   const avgTicketCents = txns > 0 ? Math.round(safeDivide(netSalesCents, txns)) : 0;
 
   const kpis: Kpi[] = [
@@ -163,7 +163,7 @@ export default async function DashboardPage({
         deltaPct === null
           ? null
           : { text: formatPercent(Math.abs(deltaPct)), tone: deltaPct >= 0 ? "up" : "down" },
-      sub: deltaPct === null ? "No earlier period to compare" : "vs previous period",
+      sub: deltaPct === null || !priorNetSales ? "No earlier event to compare" : `vs ${priorNetSales.label}`,
     },
     {
       label: "Profit",
@@ -175,7 +175,7 @@ export default async function DashboardPage({
       delta:
         pnlLocked || netSalesCents === 0
           ? null
-          : { text: formatPercent(focus?.marginPct ?? 0), tone: profitCents >= 0 ? "up" : "down" },
+          : { text: formatPercent(Math.abs(focus?.marginPct ?? 0)), tone: profitCents >= 0 ? "up" : "down" },
       sub: pnlLocked ? "Locked" : netSalesCents > 0 ? "margin on net sales" : "No sales in range",
     },
     {
@@ -300,7 +300,7 @@ export default async function DashboardPage({
             <EventControl events={eventOptions} activeKey={range.key} activeLabel={range.label} basePath="/dashboard" prefix="Net sales" />
           }
           syncSlot={squareOn + mailOn > 0 ? <SyncButton /> : undefined}
-          delta={deltaPct === null ? null : { text: formatPercent(Math.abs(deltaPct)), up: deltaPct >= 0 }}
+          delta={deltaPct === null || !priorNetSales ? null : { text: formatPercent(Math.abs(deltaPct)), up: deltaPct >= 0, vs: priorNetSales.label }}
           days={tradingDays}
           canCloseDrawer={can(scope.role, "cash")}
           canLogInvoice={can(scope.role, "purchasing")}

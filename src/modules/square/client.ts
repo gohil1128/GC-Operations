@@ -58,7 +58,8 @@ export type SquareOrder = {
   closed_at?: string | null;
   line_items?: SquareLineItem[] | null;
   returns?: { return_line_items?: SquareReturnLineItem[] | null }[] | null;
-  tenders?: { type?: string | null; amount_money?: Money; tip_money?: Money }[] | null;
+  tenders?: { id?: string; type?: string | null; amount_money?: Money; tip_money?: Money }[] | null;
+  refunds?: { tender_id?: string | null; amount_money?: Money; status?: string | null }[] | null;
   total_tip_money?: Money;
   return_amounts?: { tip_money?: Money } | null;
 };

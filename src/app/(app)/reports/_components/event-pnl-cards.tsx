@@ -92,7 +92,8 @@ function Breakdown({ c, hero = false }: { c: PnlColumn; hero?: boolean }) {
       <dd className={cn("num text-right tabular-nums", opts.strong && "font-semibold", opts.faint && cn("text-xs", sub))}>{value}</dd>
     </div>
   );
-  const minus = (cents: number) => (cents ? <>−{formatMoney(cents)}</> : "—");
+  // A cost shown as money out; a negative cost (a credit) shows as money back.
+  const minus = (cents: number) => (cents ? formatMoney(-cents, { signed: true }) : "—");
   return (
     <>
       {hasSales && (
@@ -140,7 +141,7 @@ function PnlCard({ column: c, hero = false }: { column: PnlColumn; hero?: boolea
         </div>
         {hasSales && (
           <span className={cn("mb-1 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums", hero ? "bg-highlight-foreground/10" : loss ? "bg-destructive-muted text-destructive" : "bg-success-muted text-success")}>
-            {loss ? "▼ " : "▲ "}{formatPercent(c.marginPct)} margin
+            {loss ? "▼ " : "▲ "}{formatPercent(Math.abs(c.marginPct))} margin
           </span>
         )}
       </div>

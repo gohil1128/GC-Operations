@@ -2,7 +2,7 @@ import type * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Wallet, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { fmtDate } from "@/lib/date";
+import { fmtBusinessDate as fmtDate } from "@/lib/date";
 import { formatMoney } from "@/lib/money";
 
 /*
@@ -47,7 +47,7 @@ export function HeroCard({
   labelSlot?: React.ReactNode;
   /** A sync button, shown beside the report link when something is connected. */
   syncSlot?: React.ReactNode;
-  delta: { text: string; up: boolean } | null;
+  delta: { text: string; up: boolean; vs: string } | null;
   days: TradingDay[];
   canCloseDrawer: boolean;
   canLogInvoice: boolean;
@@ -74,10 +74,10 @@ export function HeroCard({
                 <span className={delta.up ? "text-success" : "text-destructive"}>
                   {delta.up ? "▲" : "▼"} {delta.text}
                 </span>{" "}
-                vs the previous period
+                vs {delta.vs}
               </>
             ) : (
-              "No earlier period to compare"
+              "No earlier event to compare"
             )}
           </div>
         </div>

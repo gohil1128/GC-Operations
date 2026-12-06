@@ -79,7 +79,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             value={formatMoney(column?.profitCents ?? 0, { signed: true })}
             tone={(column?.profitCents ?? 0) < 0 ? "danger" : (column?.profitCents ?? 0) > 0 ? "success" : undefined}
           />
-          <Tile label="Margin" value={formatPercent(column?.marginPct ?? 0)} />
+          <Tile label="Margin" value={column && column.netSalesCents > 0 ? formatPercent(column.marginPct) : "—"} />
           <Tile label="Transactions" value={(column?.txns ?? 0).toLocaleString()} />
           <Tile label="Items sold" value={totals.itemsQty.toLocaleString()} />
           <Tile label="Tips" value={formatMoney(totals.salesTipsCents)} />
@@ -119,7 +119,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               )}
               <PnlLine
                 label="Profit"
-                value={`${formatMoney(column.profitCents, { signed: true })} (${formatPercent(column.marginPct)})`}
+                value={column.netSalesCents > 0 ? `${formatMoney(column.profitCents, { signed: true })} (${formatPercent(column.marginPct)})` : formatMoney(column.profitCents, { signed: true })}
                 strong
               />
               <PnlLine label="Tips (staff, not in profit)" value={formatMoney(column.tipsCents)} muted />

@@ -490,6 +490,8 @@ model Shift {
   start            DateTime
   end              DateTime
   scheduledMinutes Int
+  /// The wage when the shift was booked, so a later raise does not reprice past events. Null on older shifts: they fall back to the current wage.
+  hourlyRateCents  Int?
   status           ShiftStatus @default(SCHEDULED)
   notes            String?
   createdAt        DateTime    @default(now())

@@ -181,3 +181,14 @@ describe("premix", () => {
     expect(d.netCents).toBe(0);
   });
 });
+
+describe("refunds against tenders", () => {
+  it("takes a card refund off the card total, and ignores one that failed", () => {
+    const o = order({
+      tenders: [{ id: "t1", type: "CARD", amount_money: $(1130) }],
+      refunds: [{ tender_id: "t1", amount_money: $(500), status: "COMPLETED" }, { tender_id: "t1", amount_money: $(300), status: "FAILED" }],
+    });
+    const d = aggregateOrders([o], TZ, "CAD").days.get("2026-10-04")!;
+    expect(d.cardCents).toBe(630);
+  });
+});

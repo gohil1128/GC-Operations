@@ -186,7 +186,7 @@ export default async function ReportsPage() {
               {variance ? (
                 <>
                   <div className="flex justify-between"><span className="text-muted-foreground">Lines</span><span className="num">{variance.lines.length}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Total $ impact</span><span className="num text-destructive">{formatMoney(variance.totalVarianceCostCents)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total $ impact</span><span className={`num ${variance.totalVarianceCostCents < 0 ? "text-destructive" : variance.totalVarianceCostCents > 0 ? "text-success" : ""}`}>{formatMoney(variance.totalVarianceCostCents, { signed: true })}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Negative lines</span><span className="num">{variance.lines.filter((l) => l.variance < 0).length}</span></div>
                 </>
               ) : (

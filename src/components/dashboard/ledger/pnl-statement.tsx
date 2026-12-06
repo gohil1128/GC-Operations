@@ -262,7 +262,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
                   {...cellProps(c.key)}
                   className={cn("text-right", c.marginPct < 0 && "text-destructive")}
                 >
-                  {formatPercent(c.marginPct)}
+                  {c.netSalesCents > 0 ? formatPercent(c.marginPct) : "—"}
                 </span>
               ))}
               <span
@@ -270,7 +270,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
                 {...cellProps("overall")}
                 className={cn("text-right font-semibold", overall.marginPct < 0 && "text-destructive")}
               >
-                {formatPercent(overall.marginPct)}
+                {overall.netSalesCents > 0 ? formatPercent(overall.marginPct) : "—"}
               </span>
             </div>
 
