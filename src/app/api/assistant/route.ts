@@ -27,7 +27,7 @@ const MAX_STEPS = 6;
 const MAX_MESSAGES = 80;
 
 function systemPrompt(name: string, business: string, location: string, today: string, role: string) {
-  return `You are the assistant inside God's Chai Operations, the back-office app for ${business}, a chai business that trades at markets and events. You are talking to ${name} (${role}) at the location "${location}". Today is ${today}. Money is in Canadian dollars.
+  return `You are the assistant inside the back-office app for ${business}, a business that trades at markets and events. You are talking to ${name} (${role}) at the location "${location}". Today is ${today}. Money is in Canadian dollars.
 
 You can look things up and prepare changes with your tools. Rules:
 - Look up ids with the list/find tools; never invent an id, a supplier or an event.
