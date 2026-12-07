@@ -61,7 +61,10 @@ export async function POST(req: NextRequest) {
   let model = "";
 
   try {
+    const started = Date.now();
     for (let step = 0; step < MAX_STEPS; step++) {
+      // Leave room inside the 60 s limit for a slow last step.
+      if (step > 0 && Date.now() - started > 35_000) break;
       const turn = await runTurn(system, tools, messages);
       usage.calls++;
       usage.input += turn.usage.input;
@@ -94,7 +97,7 @@ export async function POST(req: NextRequest) {
       : e instanceof Anthropic.APIError || e instanceof ProviderError ? 502
       : 500;
     console.error("[assistant] turn failed:", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: status === 429 ? "The assistant is busy — try again in a moment." : "The assistant could not answer just now." }, { status });
+    return NextResponse.json({ error: status === 429 ? "The AI service's per-minute limit was reached. Wait a minute and send again." : "The assistant could not answer just now." }, { status });
   }
 
   // What each turn used, so the real monthly cost can be read off the audit log.

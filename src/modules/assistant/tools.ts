@@ -7,7 +7,7 @@ import { businessDayFromIso, isoFromBusinessDay } from "@/lib/date";
 import { formatMoney } from "@/lib/money";
 import { pnlByEvent } from "@/modules/reports/queries";
 import { seal, type PendingAction } from "./signing";
-import { DATASET_GUIDE, DATASET_KEYS, readDataset, renderReport, type ReportFile, type ReportSection } from "./datasets";
+import { DATASET_GUIDE, readDataset, renderReport, type ReportFile, type ReportSection } from "./datasets";
 import { todayIsoIn } from "@/lib/date";
 
 /*
@@ -32,37 +32,16 @@ const QUERY = z.object({
 });
 
 const QUERY_PROPS = {
-          dataset: { type: "string", enum: DATASET_KEYS, description: "Which data. One of:\n" + DATASET_GUIDE },
-          from: { type: "string", description: "First day, YYYY-MM-DD (optional)" },
-          to: { type: "string", description: "Last day, YYYY-MM-DD (optional)" },
-          event: { type: "string", description: "Part of an event name to keep only that event's rows; for event-summary, the event id (optional)" },
-          search: { type: "string", description: "Text that must appear in the row, e.g. an item, supplier or category (optional)" },
-          group_by: { type: "string", description: "A column name to group and total by, or \"month\" (optional)" },
-          sort_by: { type: "string", description: "Column to sort by, largest first (optional)" },
+          dataset: { type: "string", description: DATASET_GUIDE },
+          from: { type: "string", description: "YYYY-MM-DD" },
+          to: { type: "string", description: "YYYY-MM-DD" },
+          event: { type: "string", description: "Part of an event name (event-summary: event id)" },
+          search: { type: "string", description: "Text the row must contain" },
+          group_by: { type: "string", description: "Column to group and total by, or \"month\"" },
+          sort_by: { type: "string", description: "Column to sort by, largest first" },
         } as const;
 
 const DEFS: { tool: Tool; allowed: (s: Scope) => boolean }[] = [
-  {
-    allowed: (s) => can(s.role, "financials"),
-    tool: {
-      name: "get_profit_and_loss",
-      description: "Profit and loss for every event plus the overall total: net sales, cost of goods, labour, expenses, event fees, profit and margin. Use for questions about how events or the business are doing.",
-      input_schema: { type: "object", properties: {}, additionalProperties: false },
-    },
-  },
-  {
-    allowed: (s) => can(s.role, "overview"),
-    tool: {
-      name: "get_daily_sales",
-      description: "Net sales, tax, tips, transactions and event for each business day in a date range (inclusive). Dates are YYYY-MM-DD.",
-      input_schema: {
-        type: "object",
-        properties: { from: { type: "string", description: "First day, YYYY-MM-DD" }, to: { type: "string", description: "Last day, YYYY-MM-DD" } },
-        required: ["from", "to"],
-        additionalProperties: false,
-      },
-    },
-  },
   {
     allowed: () => true,
     tool: {
@@ -107,10 +86,10 @@ const DEFS: { tool: Tool; allowed: (s: Scope) => boolean }[] = [
     allowed: (s) => can(s.role, "exports"),
     tool: {
       name: "query_data",
-      description: "Look up any data in the app — item and premix sales, daily sales, invoices and their lines, supplier spend, expenses, cash closes and payouts, inventory, counts, variance, recipes, labour, employees, events, equipment, P&L — filtered by date, event or text, optionally grouped and totalled. Returns totals over every matching row plus the first rows. Use it for any data question before answering.",
+      description: "Look up any data in the app, filtered by date, event or text, optionally grouped. Returns totals over all matching rows plus the first rows.",
       input_schema: {
         type: "object",
-        properties: { ...QUERY_PROPS, limit: { type: "integer", description: "How many rows to return, 1-200 (default 50). Totals always cover every row." } },
+        properties: { ...QUERY_PROPS, limit: { type: "integer", description: "Rows to return, default 20, max 200" } },
         required: ["dataset"],
         additionalProperties: false,
       },
@@ -120,16 +99,20 @@ const DEFS: { tool: Tool; allowed: (s: Scope) => boolean }[] = [
     allowed: (s) => can(s.role, "exports"),
     tool: {
       name: "create_report",
-      description: "Make a downloadable data-analysis report when the person asks for a report, a file or a download: a printable page (saves as PDF) and a CSV. Give it a title, your written analysis (findings, trends, totals, comparisons, recommendations), and one or more tables, each a query on a dataset. Look the data up with query_data first so the analysis is right.",
+      description: "Make a downloadable report (printable page + CSV) with your written analysis and 1-6 tables, each a query_data query. Use when asked for a report, file or download, after looking the data up.",
       input_schema: {
         type: "object",
         properties: {
           title: { type: "string" },
-          summary: { type: "string", description: "Your analysis in plain text: key numbers, what changed, what stands out, suggestions. A few short paragraphs or bullet lines." },
+          summary: { type: "string", description: "Your analysis: key numbers, trends, suggestions" },
           sections: {
             type: "array",
-            description: "1 to 6 tables",
-            items: { type: "object", properties: { heading: { type: "string" }, ...QUERY_PROPS }, required: ["heading", "dataset"], additionalProperties: false },
+            items: {
+              type: "object",
+              properties: { heading: { type: "string" }, dataset: { type: "string" }, from: { type: "string" }, to: { type: "string" }, event: { type: "string" }, search: { type: "string" }, group_by: { type: "string" }, sort_by: { type: "string" } },
+              required: ["heading", "dataset"],
+              additionalProperties: false,
+            },
           },
         },
         required: ["title", "summary", "sections"],
@@ -248,7 +231,7 @@ export async function runTool(name: string, input: unknown, scope: Scope): Promi
       case "query_data": {
         const p = QUERY.extend({ limit: z.number().int().min(1).max(200).optional() }).parse(input);
         const t = await readDataset(scope, p);
-        const limit = p.limit ?? 50;
+        const limit = p.limit ?? 20;
         return {
           content: json({
             dataset: p.dataset, columns: t.columns, matching_rows: t.rows.length, totals: t.totals,
@@ -266,31 +249,6 @@ export async function runTool(name: string, input: unknown, scope: Scope): Promi
         return {
           content: `Report "${p.title}" is ready to download in the app (${sections.map(({ s, t }) => `${s.heading}: ${t.rows.length} rows`).join("; ")}). Tell the person in one line; do not repeat the whole report.`,
           files,
-        };
-      }
-      case "get_profit_and_loss": {
-        const cols = await pnlByEvent(scope.businessId, scope.locationId);
-        return {
-          content: json(cols.map((c) => ({
-            event: c.name, net_sales: formatMoney(c.netSalesCents), cost_of_goods: formatMoney(c.cogsCents), labour: formatMoney(c.laborCents),
-            expenses: formatMoney(c.opexCents), fees: formatMoney(c.feeCents), profit: formatMoney(c.profitCents),
-            margin: c.netSalesCents > 0 ? `${c.marginPct.toFixed(1)}%` : null,
-          }))),
-        };
-      }
-      case "get_daily_sales": {
-        const p = z.object({ from: ISO, to: ISO }).parse(input);
-        const rows = await prisma.dailySales.findMany({
-          where: { locationId: scope.locationId, businessDate: { gte: businessDayFromIso(p.from), lte: businessDayFromIso(p.to) } },
-          orderBy: { businessDate: "asc" },
-          take: 400,
-          select: { businessDate: true, netSalesCents: true, taxCents: true, tipsCents: true, guestCount: true, source: true, event: { select: { name: true } } },
-        });
-        return {
-          content: json(rows.map((r) => ({
-            date: isoFromBusinessDay(r.businessDate), net_sales: formatMoney(r.netSalesCents), tax: formatMoney(r.taxCents),
-            tips: formatMoney(r.tipsCents), transactions: r.guestCount, event: r.event?.name ?? null, source: r.source,
-          }))),
         };
       }
       case "list_events": {

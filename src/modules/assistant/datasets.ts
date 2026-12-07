@@ -15,8 +15,10 @@ import type { Scope } from "@/lib/scope";
 
 export const DATASET_KEYS = EXPORTS.map((e) => e.key) as [string, ...string[]];
 
-export const DATASET_GUIDE = EXPORTS.map((e) => `- ${e.key}: ${e.label}. ${e.description}`).join("\n")
-  + "\nPremix bags are item sales in the category \"Premix\" (search \"premix\" in sales-items).";
+// Labels only: every word here is sent with every request, and the free model
+// services count tokens per minute.
+export const DATASET_GUIDE = EXPORTS.map((e) => `${e.key}=${e.label}`).join("; ")
+  + ". Premix bags: sales-items, search \"premix\".";
 
 /** Read a dataset as this person, honouring the same locks as the download. */
 export async function readDataset(scope: Scope, q: Query): Promise<Table> {
