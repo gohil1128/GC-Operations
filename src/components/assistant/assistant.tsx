@@ -86,8 +86,8 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     el.style.height = `${el.scrollHeight}px`;
   }, [input]);
 
-  const send = async () => {
-    const text = input.trim();
+  const send = async (preset?: string) => {
+    const text = (preset ?? input).trim();
     if (!text || busy) return;
     // Results of confirmed changes ride along with the next message, so the
     // assistant knows what actually happened without anyone rewriting history.
@@ -220,7 +220,7 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
                 <button
-                  key={s} type="button" onClick={() => { setInput(s); inputRef.current?.focus(); }}
+                  key={s} type="button" onClick={() => void send(s)}
                   className="rounded-full bg-card px-4 py-2 text-[13px] text-muted-foreground shadow-depth-1 hover:text-foreground"
                 >
                   {s}
