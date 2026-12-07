@@ -12,6 +12,7 @@ import { LocationSwitcher } from "@/components/shell/location-switcher";
 import { EventSwitcher } from "@/components/shell/event-switcher";
 import { UserMenu } from "@/components/shell/user-menu";
 import { AssistantButton } from "@/components/assistant/assistant";
+import { assistantConfigured } from "@/modules/assistant/providers";
 import { PageTransition } from "@/components/shell/page-transition";
 import { RouteProgress } from "@/components/shell/route-progress";
 import { ExportInterceptor } from "@/components/export-interceptor";
@@ -49,7 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       findUncountedDrawers(scope.locationId),
       lastPosImportAt(scope.locationId),
     ]);
-  const assistantOn = Boolean(process.env.ANTHROPIC_API_KEY) && Boolean(business?.aiScanningEnabled);
+  const assistantOn = assistantConfigured() && Boolean(business?.aiScanningEnabled);
   const activeLocation = scope.availableLocations.find((l) => l.id === scope.locationId)!;
 
   return (

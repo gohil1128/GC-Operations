@@ -5,6 +5,7 @@ import { getScope } from "@/lib/scope";
 import { writeAudit } from "@/lib/audit";
 import { todayIsoIn } from "@/lib/date";
 import { runTool, toolsFor, type ToolOutcome } from "@/modules/assistant/tools";
+import { assistantConfigured, assistantProvider, ProviderError, runTurn } from "@/modules/assistant/providers";
 
 /*
   One turn of the in-app assistant.
@@ -14,15 +15,13 @@ import { runTool, toolsFor, type ToolOutcome } from "@/modules/assistant/tools";
   person), and may prepare changes with the write tools — which come back as
   pending cards for the person to confirm. Nothing is written in this route.
 
-  Model: claude-opus-5-5 at effort "low" (this is look-up-and-fill-in work, not
-  deep reasoning), the system prompt and tools cached, and refusals routed to
-  a fallback model rather than failing the turn.
+  Which model answers is set in providers.ts: Claude Sonnet 5.5 by default,
+  or any OpenAI-compatible service (a free one, such as Groq's) by env vars.
 */
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-const MODEL = "claude-opus-5-5";
 const MAX_STEPS = 6;
 const MAX_MESSAGES = 80;
 
@@ -40,7 +39,7 @@ You can look things up and prepare changes with your tools. Rules:
 export async function POST(req: NextRequest) {
   const scope = await getScope();
   const business = await prisma.business.findUnique({ where: { id: scope.businessId }, select: { name: true, timezone: true, aiScanningEnabled: true } });
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "The assistant is not set up yet (no Anthropic API key)." }, { status: 503 });
+  if (!assistantConfigured()) return NextResponse.json({ error: "The assistant is not set up yet (no model provider configured)." }, { status: 503 });
   if (!business?.aiScanningEnabled) return NextResponse.json({ error: "AI is turned off for this business. Turn it on in Settings → AI." }, { status: 403 });
 
   const body = (await req.json().catch(() => null)) as { messages?: Anthropic.Beta.BetaMessageParam[] } | null;
@@ -52,38 +51,31 @@ export async function POST(req: NextRequest) {
   const user = await prisma.user.findUnique({ where: { id: scope.userId }, select: { name: true } });
   const system = systemPrompt(user?.name ?? "the user", business.name, scope.locationName, todayIsoIn(business.timezone ?? "UTC"), scope.role.toLowerCase());
   const tools = toolsFor(scope);
-  const client = new Anthropic({ timeout: 50_000, maxRetries: 1 });
 
   const pending: NonNullable<ToolOutcome["pending"]>[] = [];
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, calls: 0 };
   let stop: string | null = null;
+  let model = "";
 
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
-      const res = await client.beta.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        cache_control: { type: "ephemeral" },
-        output_config: { effort: "low" },
-        system,
-        tools,
-        messages,
-      });
+      const turn = await runTurn(system, tools, messages);
       usage.calls++;
-      usage.input += res.usage.input_tokens;
-      usage.output += res.usage.output_tokens;
-      usage.cacheRead += res.usage.cache_read_input_tokens ?? 0;
-      usage.cacheWrite += res.usage.cache_creation_input_tokens ?? 0;
+      usage.input += turn.usage.input;
+      usage.output += turn.usage.output;
+      usage.cacheRead += turn.usage.cacheRead;
+      usage.cacheWrite += turn.usage.cacheWrite;
+      model = turn.model;
       // Appended whole and never edited: thinking blocks must come back exactly as sent.
-      messages.push({ role: "assistant", content: res.content });
-      stop = res.stop_reason;
+      messages.push({ role: "assistant", content: turn.content as Anthropic.Beta.BetaContentBlockParam[] });
+      stop = turn.stop;
 
-      if (res.stop_reason === "pause_turn") continue;
-      if (res.stop_reason !== "tool_use") break;
+      if (turn.stop === "pause_turn") continue;
+      if (turn.stop !== "tool_use") break;
 
-      const calls = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+      const calls = (turn.content as Array<{ type: string }>).filter(
+        (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use",
+      );
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       for (const c of calls) {
         const out = await runTool(c.name, c.input, scope);
@@ -93,13 +85,16 @@ export async function POST(req: NextRequest) {
       messages.push({ role: "user", content: results });
     }
   } catch (e) {
-    const status = e instanceof Anthropic.RateLimitError ? 429 : e instanceof Anthropic.APIError ? 502 : 500;
+    const status =
+      e instanceof Anthropic.RateLimitError || (e instanceof ProviderError && e.status === 429) ? 429
+      : e instanceof Anthropic.APIError || e instanceof ProviderError ? 502
+      : 500;
     console.error("[assistant] turn failed:", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: status === 429 ? "The assistant is busy — try again in a moment." : "The assistant could not answer just now." }, { status });
   }
 
   // What each turn used, so the real monthly cost can be read off the audit log.
-  await writeAudit({ businessId: scope.businessId, userId: scope.userId, action: "assistant.turn", entityType: "Assistant", diff: { model: MODEL, ...usage, stop } }).catch(() => {});
+  await writeAudit({ businessId: scope.businessId, userId: scope.userId, action: "assistant.turn", entityType: "Assistant", diff: { provider: assistantProvider(), model, ...usage, stop } }).catch(() => {});
 
   return NextResponse.json({ messages, pending, stop, usage });
 }
