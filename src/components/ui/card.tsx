@@ -11,7 +11,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "min-w-0 rounded-bento border",
+      "min-w-0 rounded-bento border shadow-depth-1",
       variant === "dark"
         ? "bg-highlight text-highlight-foreground border-highlight"
         : "bg-card text-card-foreground border-border",

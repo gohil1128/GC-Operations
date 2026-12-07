@@ -11,6 +11,8 @@ import { BrandBar } from "@/components/shell/brand-bar";
 import { LocationSwitcher } from "@/components/shell/location-switcher";
 import { EventSwitcher } from "@/components/shell/event-switcher";
 import { UserMenu } from "@/components/shell/user-menu";
+import { AssistantButton } from "@/components/assistant/assistant";
+import { assistantConfigured } from "@/modules/assistant/providers";
 import { PageTransition } from "@/components/shell/page-transition";
 import { RouteProgress } from "@/components/shell/route-progress";
 import { ExportInterceptor } from "@/components/export-interceptor";
@@ -40,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const scope = await getScope();
   const [business, lockedSections, events, activeEvent, openInvoices, uncounted, posImport] =
     await Promise.all([
-      prisma.business.findUnique({ where: { id: scope.businessId }, select: { name: true } }),
+      prisma.business.findUnique({ where: { id: scope.businessId }, select: { name: true, aiScanningEnabled: true } }),
       lockedSectionsNow(scope.userId),
       listActiveEvents(scope.businessId),
       getActiveEvent(scope.businessId),
@@ -48,6 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       findUncountedDrawers(scope.locationId),
       lastPosImportAt(scope.locationId),
     ]);
+  const assistantOn = assistantConfigured() && Boolean(business?.aiScanningEnabled);
   const activeLocation = scope.availableLocations.find((l) => l.id === scope.locationId)!;
 
   return (
@@ -80,7 +83,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* Content top strip: brand on the left (phone), switchers on the
             right. Clear at rest, solid once content scrolls under it. */}
         <StickyHeader>
-          <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 sm:py-3 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3 lg:px-8">
             {/* The logo lives in the sidebar on web, so show it here only on mobile. */}
             <div className="flex min-w-0 items-center gap-3">
               <div className="lg:hidden">
@@ -91,9 +94,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
             {/* No tray around these: with one location the tray held only the avatar
                 and read as an empty box. Each control carries its own edge. */}
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               <LocationSwitcher active={activeLocation} options={scope.availableLocations} />
               <EventSwitcher events={events} activeEventId={activeEvent?.id ?? null} />
+              {/* Only when there is a key and the business has AI switched on. */}
+              {assistantOn && <AssistantButton />}
               {/* lg:hidden — at desktop widths the sidebar's user card is
                   this same menu, and two triggers for one menu on one screen
                   is the duplication the sidebar was meant to end. */}

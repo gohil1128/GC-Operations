@@ -33,7 +33,7 @@ export function eventMarkColor(name: string) {
 }
 
 const SIZES = {
-  xs: "h-[18px] min-w-[18px] rounded-md px-0.5 text-[9px]",
+  xs: "h-[18px] min-w-[18px] rounded-md px-1 text-[9px]",
   sm: "h-6 min-w-6 rounded-lg px-1 text-[10px]",
   md: "h-8 min-w-8 rounded-[12px] px-1 text-xs",
   lg: "h-11 min-w-11 rounded-xl px-1 text-base",

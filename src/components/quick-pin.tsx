@@ -90,7 +90,7 @@ export function QuickPin({ mode }: { mode: "set" | "lock" }) {
                 change what anyone else sees, and you can remove it any time in Settings.
               </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="quick-pin">4-digit PIN</Label>
               <Input
                 id="quick-pin"

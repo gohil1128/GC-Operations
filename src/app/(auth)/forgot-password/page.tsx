@@ -35,12 +35,12 @@ export default function ForgotPasswordPage() {
       footer={<Link href="/login" className="hover:underline">Back to sign in</Link>}
     >
       {state?.ok ? (
-        <p className="rounded-2xl bg-success-muted px-3.5 py-3 text-[13px] leading-relaxed text-success">
+        <p className="rounded-2xl bg-success-muted px-4 py-3 text-[13px] leading-relaxed text-success">
           {state.message}
         </p>
       ) : (
-        <form action={formAction} className="grid gap-3.5">
-          <div className="grid gap-1.5">
+        <form action={formAction} className="grid gap-4">
+          <div className="grid gap-2">
             <Label htmlFor="email" className="text-xs text-muted-foreground">Email</Label>
             <Input
               id="email"
@@ -53,7 +53,7 @@ export default function ForgotPasswordPage() {
             />
           </div>
           {state?.error && (
-            <p className="rounded-2xl bg-destructive-muted px-3.5 py-2.5 text-xs text-destructive">{state.error}</p>
+            <p className="rounded-2xl bg-destructive-muted px-4 py-3 text-xs text-destructive">{state.error}</p>
           )}
           <Submit />
         </form>

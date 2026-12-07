@@ -158,6 +158,20 @@ export function aggregateOrders(orders: SquareOrder[], timeZone: string, currenc
       else if (t.type === "CASH") d.cashCents += amt;
       else d.otherCents += amt;
     }
+    /*
+      Money given back comes off the tender it went back to. Returns already
+      reduce net sales, but the card and cash totals only ever added tenders,
+      so a refund day's card total stayed high and the cash close read over by
+      the refund. A refund that failed or was rejected never left the till.
+    */
+    for (const r of o.refunds ?? []) {
+      if (r.status === "FAILED" || r.status === "REJECTED") continue;
+      const amt = cents(r.amount_money);
+      const t = (o.tenders ?? []).find((x) => x.id && x.id === r.tender_id);
+      if (t?.type === "CARD") d.cardCents -= amt;
+      else if (t?.type === "CASH") d.cashCents -= amt;
+      else d.otherCents -= amt;
+    }
 
     if (lines.length > 0) d.sales++;
   }

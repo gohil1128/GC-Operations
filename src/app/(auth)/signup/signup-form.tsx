@@ -72,7 +72,7 @@ export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
           <p className="display-num text-[44px] font-medium leading-[1.05]">
             Know what<br />each event made.
           </p>
-          <p className="mt-3.5 max-w-[360px] text-sm leading-relaxed opacity-70">
+          <p className="mt-4 max-w-[360px] text-sm leading-relaxed opacity-70">
             Sales, invoices, cash and labour — totalled per market, not per month.
           </p>
         </div>
@@ -93,14 +93,14 @@ export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
             </span>
           )}
           <h1 className="display-num text-[30px] font-medium">Start your back-office</h1>
-          <p className="mt-1.5 text-[13px] text-muted-foreground">
+          <p className="mt-2 text-[13px] text-muted-foreground">
             Free while we are getting started — no card needed.
           </p>
 
-          <form action={formAction} className="mt-7 grid gap-3.5">
+          <form action={formAction} className="mt-7 grid gap-4">
             <input type="hidden" name="timezone" value={timezone} />
 
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="businessName" className="text-xs text-muted-foreground">Business name</Label>
               <Input
                 id="businessName" name="businessName" required maxLength={120}
@@ -112,7 +112,7 @@ export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
               )}
             </div>
 
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="name" className="text-xs text-muted-foreground">Your name</Label>
               <Input
                 id="name" name="name" required maxLength={120}
@@ -122,7 +122,7 @@ export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
               {errorFor("name") && <p className="text-xs text-destructive">{errorFor("name")}</p>}
             </div>
 
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="email" className="text-xs text-muted-foreground">Email</Label>
               <Input
                 id="email" name="email" type="email" required
@@ -132,7 +132,7 @@ export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
               {errorFor("email") && <p className="text-xs text-destructive">{errorFor("email")}</p>}
             </div>
 
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="password" className="text-xs text-muted-foreground">Password</Label>
               <Input
                 id="password" name="password" type="password" required
@@ -146,7 +146,7 @@ export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
             {/* Errors with no field of their own — a rate limit, a race on the
                 email — still have to be shown somewhere. */}
             {state?.error && !state.field && (
-              <p className="rounded-2xl bg-destructive-muted px-3.5 py-2.5 text-xs text-destructive">
+              <p className="rounded-2xl bg-destructive-muted px-4 py-3 text-xs text-destructive">
                 {state.error}
               </p>
             )}

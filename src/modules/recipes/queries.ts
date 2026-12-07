@@ -1,35 +1,27 @@
 import { prisma } from "@/lib/prisma";
-import { convertUnits } from "@/lib/units";
-
-// Cost a single BOM line: convert the recipe qty into the ingredient's stock
-// unit (the unit its avgCost is priced in). Falls back to a raw 1:1 multiply
-// when units aren't compatible, matching the editor.
-function bomLineCents(ri: { qty: number; unit: string; ingredient: { unit: string; avgCostCents: number } }): number {
-  const conv = convertUnits(ri.qty, ri.unit, ri.ingredient.unit);
-  const effectiveQty = conv !== null ? conv : ri.qty;
-  return Math.round(effectiveQty * ri.ingredient.avgCostCents);
-}
+import { batchCost } from "@/lib/bom-cost";
 
 export async function listRecipes(businessId: string) {
   const recipes = await prisma.recipe.findMany({
     where: { businessId },
-    include: { ingredients: { include: { ingredient: true } } },
+    include: { ingredients: { include: { ingredient: { include: { conversions: true } } } } },
     orderBy: { name: "asc" },
   });
   return recipes.map((r) => ({
     ...r,
-    plateCostCents: r.ingredients.reduce((acc, ri) => acc + bomLineCents(ri), 0),
+    plateCostCents: Math.round(batchCost(r.ingredients).cents),
+    unpricedLines: batchCost(r.ingredients).unpricedLines,
   }));
 }
 
 export async function getRecipe(businessId: string, id: string) {
   const r = await prisma.recipe.findFirst({
     where: { id, businessId },
-    include: { ingredients: { include: { ingredient: true }, orderBy: { id: "asc" } } },
+    include: { ingredients: { include: { ingredient: { include: { conversions: true } } }, orderBy: { id: "asc" } } },
   });
   if (!r) return null;
-  const plateCostCents = r.ingredients.reduce((acc, ri) => acc + bomLineCents(ri), 0);
-  return { ...r, plateCostCents };
+  const b = batchCost(r.ingredients);
+  return { ...r, plateCostCents: Math.round(b.cents), unpricedLines: b.unpricedLines };
 }
 
 export async function listIngredientsForPicker(businessId: string) {

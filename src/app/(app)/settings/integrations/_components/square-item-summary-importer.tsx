@@ -100,7 +100,7 @@ export function SquareItemSummaryImporter({
 
   return (
     <form onSubmit={onSubmit} className="grid min-w-0 gap-3 [&>*]:min-w-0">
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="sis-file">CSV file</Label>
         <input
           id="sis-file"
@@ -114,7 +114,7 @@ export function SquareItemSummaryImporter({
         {fileName && <span className="text-2xs text-muted-foreground">{fileName}</span>}
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="sis-date">Business date</Label>
         <Input
           id="sis-date"
@@ -130,7 +130,7 @@ export function SquareItemSummaryImporter({
       </div>
 
       {events.length > 0 && (
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="sis-event">Tag with an event (optional)</Label>
           <Select value={eventId} onValueChange={setEventId}>
             <SelectTrigger id="sis-event">

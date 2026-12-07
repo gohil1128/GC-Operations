@@ -39,26 +39,26 @@ export function NewRecipeButton() {
           }}
           className="grid gap-3"
         >
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" name="name" required />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="category">Category</Label>
               <CategorySelect id="category" name="category" options={RECIPE_CATEGORIES} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="menuPriceDollars">Menu price ($)</Label>
               <Input id="menuPriceDollars" name="menuPriceDollars" type="number" step="0.01" min="0" required />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="yieldQty">Yield qty</Label>
               <Input id="yieldQty" name="yieldQty" type="number" step="0.01" min="0.01" defaultValue={1} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="yieldUnit">Yield unit</Label>
               <UnitSelect id="yieldUnit" name="yieldUnit" defaultValue="ea" />
             </div>

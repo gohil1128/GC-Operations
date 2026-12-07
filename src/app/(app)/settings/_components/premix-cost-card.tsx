@@ -32,7 +32,7 @@ export function PremixCostCard({ costCents }: { costCents: number }) {
       </CardHeader>
       <CardContent>
         <form onSubmit={save} className="flex items-end gap-3">
-          <div className="grid flex-1 gap-1.5">
+          <div className="grid flex-1 gap-2">
             <Label htmlFor="premix-cost-input">Cost per bag ($)</Label>
             <Input id="premix-cost-input" type="number" inputMode="decimal" step="0.01" min="0" max="100" value={value} onChange={(e) => setValue(e.target.value)} />
           </div>

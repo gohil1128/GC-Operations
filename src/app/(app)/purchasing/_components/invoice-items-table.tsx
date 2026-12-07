@@ -177,7 +177,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
         <div className="rounded-md border bg-muted/30 p-3 space-y-3">
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Add line item</div>
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto_auto_auto] gap-2 items-end">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <label className="text-xs">Search ingredient (name or SKU)</label>
               <div className="relative">
                 <Search className="h-3.5 w-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -193,7 +193,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
                       type="button"
                       key={ing.id}
                       onClick={() => pick(ing)}
-                      className="w-full text-left px-2 py-1.5 hover:bg-accent flex items-center justify-between gap-2"
+                      className="w-full text-left px-2 py-2 hover:bg-accent flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <div className="font-medium truncate">{ing.name}</div>
@@ -224,15 +224,15 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
                 </div>
               )}
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <label className="text-xs">Qty</label>
               <Input type="number" step="0.01" min="0.01" value={qty} onChange={(e) => setQty(e.target.value)} className="w-24 num text-right" />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <label className="text-xs">$/unit</label>
               <Input type="number" step="0.01" min="0" value={cost} onChange={(e) => setCost(e.target.value)} className="w-28 num text-right" />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <label className="text-xs">Line</label>
               <div className="num text-right h-9 inline-flex items-center font-medium pr-2 min-w-20">{fmt(lineTotalPreview)}</div>
             </div>
@@ -245,7 +245,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
         <DialogContent>
           <DialogHeader><DialogTitle>Create new ingredient</DialogTitle></DialogHeader>
           <div className="grid gap-3 text-sm">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="qi-name">Name</Label>
               <Input
                 id="qi-name"
@@ -256,11 +256,11 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 <Label htmlFor="qi-unit">Unit</Label>
                 <UnitSelect id="qi-unit" value={newUnit} onValueChange={setNewUnit} />
               </div>
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 <Label htmlFor="qi-cost">Last cost ($/unit)</Label>
                 <Input
                   id="qi-cost"
@@ -273,7 +273,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
                 />
               </div>
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="qi-cat">Category (optional)</Label>
               <CategorySelect
                 id="qi-cat"

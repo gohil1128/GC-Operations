@@ -43,3 +43,11 @@ describe("dayStartInstant", () => {
     expect(dayStartInstant("UTC", new Date("2026-11-14T02:30:00Z")).toISOString()).toBe("2026-11-14T00:00:00.000Z");
   });
 });
+
+import { instantFromWallTime } from "@/lib/date";
+describe("instantFromWallTime", () => {
+  it("reads a wall-clock time where the business is", () => {
+    expect(instantFromWallTime("2026-11-14T17:00", "America/Toronto").toISOString()).toBe("2026-11-14T22:00:00.000Z");
+    expect(instantFromWallTime("2026-07-14T17:00", "America/Toronto").toISOString()).toBe("2026-07-14T21:00:00.000Z");
+  });
+});

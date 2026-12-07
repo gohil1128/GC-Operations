@@ -48,10 +48,10 @@ export function LoginForm({ googleEnabled, notice }: { googleEnabled: boolean; n
             </div>
           )}
           <h1 className="display-num text-[30px] font-medium">Welcome back</h1>
-          <p className="login-muted mt-1.5 text-[13px]">Sign in to your back-office</p>
+          <p className="login-muted mt-2 text-[13px]">Sign in to your back-office</p>
 
-          <form action={formAction} className="mt-7 grid gap-3.5">
-            <div className="grid gap-1.5">
+          <form action={formAction} className="mt-7 grid gap-4">
+            <div className="grid gap-2">
               <Label htmlFor="email" className="text-xs">Email</Label>
               <Input
                 id="email"
@@ -63,7 +63,7 @@ export function LoginForm({ googleEnabled, notice }: { googleEnabled: boolean; n
                 className="h-12 rounded-2xl px-4 text-sm"
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <div className="flex items-baseline justify-between">
                 <Label htmlFor="password" className="text-xs">Password</Label>
                 <Link href="/forgot-password" className="login-link text-xs hover:underline">Forgot?</Link>
@@ -79,11 +79,11 @@ export function LoginForm({ googleEnabled, notice }: { googleEnabled: boolean; n
             </div>
 
             {state?.error && (
-              <p className="rounded-2xl bg-destructive-muted px-3.5 py-2.5 text-xs text-destructive">{state.error}</p>
+              <p className="rounded-2xl bg-destructive-muted px-4 py-3 text-xs text-destructive">{state.error}</p>
             )}
 
             {!state?.error && notice && (
-              <p role="alert" className="rounded-2xl bg-destructive-muted px-3.5 py-2.5 text-xs text-destructive">{notice}</p>
+              <p role="alert" className="rounded-2xl bg-destructive-muted px-4 py-3 text-xs text-destructive">{notice}</p>
             )}
 
             <Submit />

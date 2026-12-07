@@ -55,6 +55,7 @@ export async function getVarianceReport(locationId: string) {
       pct: l.theoreticalQty === 0 ? 0 : (l.varianceQty / l.theoreticalQty) * 100,
     }))
     .sort((a, b) => Math.abs(b.varianceCostCents) - Math.abs(a.varianceCostCents));
-  const totalVarianceCostCents = lines.reduce((a, l) => a + Math.abs(l.varianceCostCents), 0);
+  // Net, signed: +$40 over on milk and −$40 short on sugar is $0, not an $80 loss.
+  const totalVarianceCostCents = lines.reduce((a, l) => a + l.varianceCostCents, 0);
   return { count: latest, lines, totalVarianceCostCents };
 }

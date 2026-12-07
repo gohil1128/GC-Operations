@@ -98,12 +98,12 @@ export async function EmailInvoicesCard({
 
         {!overview ? (
           <div className="flex flex-col gap-3">
-            <ul className="space-y-1.5 text-sm text-muted-foreground">
-              <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-foreground" aria-hidden />
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li className="flex gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-foreground" aria-hidden />
                 <span>A bill only logs itself when it came <strong className="text-foreground">from an address you&apos;ve saved for a supplier</strong> and Gmail confirms the sender is genuine. Anything else waits for you, so a stranger can&apos;t put an expense in your books.</span></li>
-              <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-foreground" aria-hidden />
+              <li className="flex gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-foreground" aria-hidden />
                 <span>Emails are read by an AI to find the invoice figures. Promotions, social and spam are never sent.</span></li>
-              <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-foreground" aria-hidden />
+              <li className="flex gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-foreground" aria-hidden />
                 <span>Invoices are logged as totals only (no line items), so your stock counts are never touched.</span></li>
             </ul>
             <div>
@@ -150,7 +150,7 @@ export async function EmailInvoicesCard({
                 Waiting for you {overview.review.length > 0 && <span className="text-muted-foreground">({overview.review.length})</span>}
               </h3>
               {overview.review.length === 0 ? (
-                <p className="mt-1.5 text-sm text-muted-foreground">Nothing is waiting. Anything it isn&apos;t sure about will show up here.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Nothing is waiting. Anything it isn&apos;t sure about will show up here.</p>
               ) : (
                 <ul className="mt-2 space-y-3">
                   {overview.review.map((m) => (
@@ -205,7 +205,7 @@ export async function EmailInvoicesCard({
                 <h3 id="mail-activity" className="text-sm font-semibold">Recently</h3>
                 <ul className="mt-2 grid gap-2 text-sm">
                   {overview.activity.map((a) => (
-                    <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 rounded-2xl border border-border-soft bg-muted/40 px-3.5 py-2.5">
+                    <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-2xl border border-border-soft bg-muted/40 px-4 py-3">
                       <span className="min-w-0 break-words">
                         {a.status === "LOGGED" && a.invoiceId ? (
                           <Link href={`/purchasing/invoices/${a.invoiceId}`} className="font-medium underline-offset-2 hover:underline">

@@ -109,7 +109,7 @@ export function NewInvoiceForm({
       className="grid gap-4"
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="supplierId">Supplier</Label>
           <Select name="supplierId" value={supplierId} onValueChange={setSupplierId}>
             <SelectTrigger id="supplierId"><SelectValue placeholder="Pick supplier" /></SelectTrigger>
@@ -118,7 +118,7 @@ export function NewInvoiceForm({
             </SelectContent>
           </Select>
           {addingSupplier ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <Input
                 value={newSupplierName}
                 onChange={(e) => setNewSupplierName(e.target.value)}
@@ -147,11 +147,11 @@ export function NewInvoiceForm({
             </button>
           )}
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label>Store</Label>
           <Input value={locationName} disabled />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="poId">Create from PO (optional)</Label>
           <Select value={poId} onValueChange={setPoId} disabled={!supplierId}>
             <SelectTrigger><SelectValue placeholder={supplierId ? (openPos.length === 0 ? "No open POs" : "Pick a PO to copy items") : "Pick a supplier first"} /></SelectTrigger>
@@ -167,11 +167,11 @@ export function NewInvoiceForm({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="invoiceDate">Invoice Date</Label>
           <Input id="invoiceDate" name="invoiceDate" type="date" required defaultValue={defaultDate} />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="dateReceived">Date Received</Label>
           <Input id="dateReceived" name="dateReceived" type="date" required defaultValue={defaultDate} />
         </div>
@@ -183,28 +183,28 @@ export function NewInvoiceForm({
           Amounts — just enter the bill totals
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="subtotalDollars">Amount before tax ($)</Label>
             <Input
               id="subtotalDollars" name="subtotalDollars" type="number" step="0.01" min="0"
               value={subtotal} onChange={(e) => setSubtotal(e.target.value)} placeholder="0.00"
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="gstDollars">GST ($)</Label>
             <Input
               id="gstDollars" name="gstDollars" type="number" step="0.01" min="0"
               value={gst} onChange={(e) => setGst(e.target.value)} placeholder="0.00"
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="pstDollars">PST ($)</Label>
             <Input
               id="pstDollars" name="pstDollars" type="number" step="0.01" min="0"
               value={pst} onChange={(e) => setPst(e.target.value)} placeholder="0.00"
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label>Total</Label>
             {/* brand-ink, not brand: the rust is an accent tuned for fills and
                 measured 4.25:1 as a 16px label on the panel. Same fix the
@@ -222,7 +222,7 @@ export function NewInvoiceForm({
       </div>
 
       {/* Photo of the paper invoice */}
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="invoice-photo">Invoice photo or PDF (optional)</Label>
         {imageDataUrl ? (
           <div className="flex items-start gap-3">
@@ -251,7 +251,7 @@ export function NewInvoiceForm({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {events.length > 0 && (
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="invoice-event">Event (optional)</Label>
             <Select value={eventId} onValueChange={setEventId}>
               <SelectTrigger id="invoice-event"><SelectValue placeholder="No event" /></SelectTrigger>
@@ -273,14 +273,14 @@ export function NewInvoiceForm({
             <span className="text-2xs text-muted-foreground">Or &ldquo;All events&rdquo; for shared costs (cups, tent…), split evenly in the P&amp;L.</span>
           </div>
         )}
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="invoice-category">Category (optional)</Label>
           <CategorySelect id="invoice-category" name="category" options={INVOICE_CATEGORIES} />
           <span className="text-2xs text-muted-foreground">What the bill was for — powers the spend-by-category report.</span>
         </div>
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="internalMemo">Internal Memo</Label>
         <Textarea id="internalMemo" name="internalMemo" rows={3} />
       </div>

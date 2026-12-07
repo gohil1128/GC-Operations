@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { fmtDate } from "@/lib/date";
+import { fmtBusinessDate as fmtDate } from "@/lib/date";
 
 /*
   What the Overview and Sales are scoped to: an event, or all of them.

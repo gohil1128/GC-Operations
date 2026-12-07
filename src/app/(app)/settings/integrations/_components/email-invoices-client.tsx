@@ -44,7 +44,7 @@ export function ScanNowButton() {
   const [day, setDay] = React.useState("");
   const oneDay = range === "day";
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="flex flex-col items-start gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="scan-range">How far back to scan</label>
         <select
@@ -95,7 +95,7 @@ export function DisconnectButton() {
   const { pending, reply, run } = useAction({ toastOnSuccess: true });
   const [sure, setSure] = React.useState(false);
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="flex flex-col items-start gap-2">
       {sure ? (
         <div className="flex items-center gap-2">
           <Button size="sm" variant="destructive" disabled={pending} onClick={() => run(disconnectMailAction)}>
@@ -129,7 +129,7 @@ export function ReviewActions({
   const [remember, setRemember] = React.useState(true);
 
   return (
-    <div className="mt-3 flex flex-col gap-2.5">
+    <div className="mt-3 flex flex-col gap-3">
       {canApprove && (
         <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor={`sup-${id}`}>Supplier</label>

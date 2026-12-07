@@ -43,7 +43,7 @@ export function EventControl({
         {prefix ? (
           <button
             type="button"
-            className="-mx-1.5 -my-1 inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-1 text-[12.5px] text-muted-foreground hover:bg-foreground/[0.05]"
+            className="-mx-2 -my-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-1 text-[12.5px] text-muted-foreground hover:bg-foreground/[0.05]"
           >
             <span className="shrink-0">{prefix} ·</span>
             <span className="min-w-0 truncate font-semibold text-foreground">{activeLabel}</span>
@@ -53,7 +53,7 @@ export function EventControl({
         ) : (
         <button
           type="button"
-          className="glass-pill touch-target inline-flex max-w-[15rem] items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-secondary-foreground"
+          className="glass-pill touch-target inline-flex max-w-[15rem] items-center gap-2 rounded-full px-4 py-2 text-xs text-secondary-foreground"
         >
           <CalendarDays className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
           <span className="truncate font-semibold text-foreground">{activeLabel}</span>

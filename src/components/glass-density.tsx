@@ -74,14 +74,14 @@ export function GlassDensityCard() {
         <CardDescription>How much shows through the floating panels · this device only</CardDescription>
       </CardHeader>
       <CardContent>
-        <fieldset className="space-y-2.5">
+        <fieldset className="space-y-3">
           <legend className="sr-only">Transparency of the floating panels</legend>
           {OPTIONS.map((o) => (
-            <label key={o.value} className="touch-target flex items-start gap-2.5 text-sm">
+            <label key={o.value} className="touch-target flex items-start gap-3 text-sm">
               <input
                 type="radio"
                 name="lg-density"
-                className="mt-0.5 h-4 w-4 accent-[hsl(var(--espresso))]"
+                className="mt-1 h-4 w-4 accent-[hsl(var(--espresso))]"
                 checked={value === o.value}
                 onChange={() => choose(o.value)}
               />

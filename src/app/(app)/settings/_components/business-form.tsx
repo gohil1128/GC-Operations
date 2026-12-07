@@ -54,7 +54,7 @@ export function BusinessForm({ initial }: Props) {
       }}
       className="grid gap-3"
     >
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="biz-name">Business name</Label>
         <Input id="biz-name" name="name" required defaultValue={initial.name} />
       </div>
@@ -65,7 +65,7 @@ export function BusinessForm({ initial }: Props) {
         America/New_York and never read, so a stall trading in Vancouver or
         Auckland would have had its evening takings filed under tomorrow.
       */}
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="biz-tz">Timezone</Label>
         <select
           id="biz-tz"
@@ -87,11 +87,11 @@ export function BusinessForm({ initial }: Props) {
         </span>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="biz-food">Food cost target (%)</Label>
           <Input id="biz-food" name="foodTargetPct" type="number" min="0" max="100" defaultValue={initial.foodTargetPct} />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="biz-labor">Labor cost target (%)</Label>
           <Input id="biz-labor" name="laborTargetPct" type="number" min="0" max="100" defaultValue={initial.laborTargetPct} />
         </div>
@@ -101,12 +101,12 @@ export function BusinessForm({ initial }: Props) {
           Valuation multipliers
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="biz-ebitda-mult">EBITDA × multiple</Label>
             <Input id="biz-ebitda-mult" name="ebitdaMultiplier" type="number" min="0" step="0.1" defaultValue={initial.ebitdaMultiplier} />
             <span className="text-2xs text-muted-foreground">Applied when EBITDA &gt; 0. Typical: 3–6× for food businesses.</span>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="biz-rev-mult">Revenue × multiple</Label>
             <Input id="biz-rev-mult" name="revenueMultiplier" type="number" min="0" step="0.1" defaultValue={initial.revenueMultiplier} />
             <span className="text-2xs text-muted-foreground">Fallback when EBITDA ≤ 0. Typical: 1–2× of revenue.</span>

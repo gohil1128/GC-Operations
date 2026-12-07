@@ -127,7 +127,7 @@ export function ReorderBuilder({ groups, allSuppliers }: { groups: Group[]; allS
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 <Label>Supplier</Label>
                 <Select value={g.supplierId} onValueChange={(v) => updateSupplier(gi, v)}>
                   <SelectTrigger><SelectValue placeholder="Choose supplier" /></SelectTrigger>
@@ -136,7 +136,7 @@ export function ReorderBuilder({ groups, allSuppliers }: { groups: Group[]; allS
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 <Label>Expected date</Label>
                 <Input
                   type="date"
@@ -144,7 +144,7 @@ export function ReorderBuilder({ groups, allSuppliers }: { groups: Group[]; allS
                   onChange={(e) => setState((s) => { const n = [...s]; n[gi] = { ...n[gi], expectedAt: e.target.value }; return n; })}
                 />
               </div>
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 <Label>Notes</Label>
                 <Textarea
                   rows={1}

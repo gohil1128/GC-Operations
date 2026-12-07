@@ -108,7 +108,7 @@ export default async function SalesPage({
         {/* Phone: one slim line of figures, then the items. The big blocks below are desktop. */}
         <div className="grid grid-cols-3 gap-2 lg:hidden">
           <div className="min-w-0 rounded-2xl bg-card px-3 py-2">
-            <div className="text-[11px] text-muted-foreground">Net sales</div>
+            <div className="text-[11px] text-muted-foreground">Item sales</div>
             <div className="num truncate text-[15px] font-semibold">{formatMoney(data.totals.netSalesCents)}</div>
           </div>
           <div className="min-w-0 rounded-2xl bg-card px-3 py-2">
@@ -127,7 +127,7 @@ export default async function SalesPage({
             <Link
               href={linkWith({ category: null })}
               aria-pressed={!category}
-              className={cn("lg-press shrink-0 rounded-full px-3.5 py-2 text-[13px] font-medium", !category ? "bg-highlight text-highlight-foreground" : "bg-card")}
+              className={cn("lg-press shrink-0 rounded-full px-4 py-2 text-[13px] font-medium", !category ? "bg-highlight text-highlight-foreground" : "bg-card")}
             >
               All
             </Link>
@@ -136,7 +136,7 @@ export default async function SalesPage({
                 key={c.category}
                 href={linkWith({ category: category === c.category ? null : c.category })}
                 aria-pressed={category === c.category}
-                className={cn("lg-press flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium", category === c.category ? "bg-highlight text-highlight-foreground" : "bg-card")}
+                className={cn("lg-press flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium", category === c.category ? "bg-highlight text-highlight-foreground" : "bg-card")}
               >
                 <span className={cn("h-2 w-2 rounded-[2px]", categoryStyle(c.category).dot)} />
                 {c.category}
@@ -146,8 +146,15 @@ export default async function SalesPage({
           </div>
         )}
 
+        {data.totals.dayNetSalesCents - data.totals.netSalesCents > 100 && (
+          <p className="text-xs text-muted-foreground">
+            Items cover {formatMoney(data.totals.netSalesCents)} of {formatMoney(data.totals.dayNetSalesCents)} net sales — the rest is on days
+            that came in without an item breakdown.
+          </p>
+        )}
+
         <StatTileRow className="max-lg:hidden">
-          <StatTile label="Net sales" value={formatMoney(data.totals.netSalesCents)} />
+          <StatTile label="Item sales" value={formatMoney(data.totals.netSalesCents)} />
           <StatTile label="Units sold" value={qtyFmt(data.totals.qty)} />
           <StatTile
             label="Gross profit"
@@ -167,7 +174,7 @@ export default async function SalesPage({
           <div className="bento flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4 sm:p-5 max-lg:hidden">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold">Premix</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Bags sold separately from cups · {formatPercent(premix.sharePct)} of item sales
               </p>
             </div>
@@ -270,7 +277,7 @@ export default async function SalesPage({
               under Settings → Integrations.
             </p>
           ) : (
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-4 space-y-3">
               {data.byCategory.map((c) => {
                 const style = categoryStyle(c.category);
                 const selected = category === c.category;
@@ -280,7 +287,7 @@ export default async function SalesPage({
                     href={linkWith({ category: selected ? null : c.category })}
                     aria-pressed={selected}
                     className={cn(
-                      "block rounded-xl border px-3 py-2.5 transition-colors",
+                      "block rounded-xl border px-3 py-3 transition-colors",
                       selected ? "border-foreground/25 bg-accent" : "border-transparent hover:bg-accent/60",
                     )}
                   >
@@ -310,7 +317,7 @@ export default async function SalesPage({
                         <span className="ml-2 text-2xs text-muted-foreground">{c.sharePct.toFixed(1)}%</span>
                       </span>
                     </div>
-                    <div className="mt-2 flex items-center gap-2.5">
+                    <div className="mt-2 flex items-center gap-3">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-beige">
                         <div
                           className={cn("h-full rounded-full", style.bar)}
@@ -375,7 +382,7 @@ export default async function SalesPage({
                   <TableRow key={i.itemName}>
                     <TableCell className="font-medium">{i.itemName}</TableCell>
                     <TableCell>
-                      <span className="inline-flex items-center gap-1.5 text-xs">
+                      <span className="inline-flex items-center gap-2 text-xs">
                         <span className={cn("h-2 w-2 rounded-[2px]", categoryStyle(i.category).dot)} />
                         {i.category}
                       </span>
@@ -419,11 +426,11 @@ export default async function SalesPage({
 
           <ul className="divide-y divide-border-soft lg:hidden">
             {data.items.map((i) => (
-              <li key={i.itemName} className="flex items-center gap-3 px-4 py-2.5">
+              <li key={i.itemName} className="flex items-center gap-3 px-4 py-3">
                 <span className={cn("h-8 w-1 shrink-0 rounded-full", categoryStyle(i.category).bar)} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-medium leading-tight">{i.itemName}</span>
-                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                  <span className="mt-1 block truncate text-xs text-muted-foreground">
                     {qtyFmt(i.qty)} units · {i.category}
                   </span>
                 </span>

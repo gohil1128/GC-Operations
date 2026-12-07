@@ -49,7 +49,7 @@ export default async function LaborReportPage() {
             </TableHeader>
             <TableBody>
               {r.byEmployee.map((e, i) => {
-                const variance = e.actualMin - e.scheduledMin;
+                const variance = e.actualMin - e.trackedMin;
                 const big = Math.abs(variance) > 60;
                 return (
                   <TableRow key={i}>
@@ -57,8 +57,8 @@ export default async function LaborReportPage() {
                     <TableCell className="text-muted-foreground">{e.position}</TableCell>
                     <TableCell className="text-right num">{formatMoney(e.rate)}/hr</TableCell>
                     <TableCell className="text-right num">{(e.scheduledMin / 60).toFixed(1)}</TableCell>
-                    <TableCell className="text-right num">{(e.actualMin / 60).toFixed(1)}</TableCell>
-                    <TableCell className={`text-right num ${big ? "text-warning" : ""}`}>{variance > 0 ? "+" : ""}{(variance / 60).toFixed(1)}</TableCell>
+                    <TableCell className="text-right num">{e.hasActual ? (e.actualMin / 60).toFixed(1) : "—"}</TableCell>
+                    <TableCell className={`text-right num ${big ? "text-warning" : ""}`}>{e.hasActual ? `${variance > 0 ? "+" : ""}${(variance / 60).toFixed(1)}` : "—"}</TableCell>
                     <TableCell className="text-right num">{formatMoney(e.costCents)}</TableCell>
                   </TableRow>
                 );
@@ -72,7 +72,7 @@ export default async function LaborReportPage() {
 
             <MobileList>
               {r.byEmployee.map((e, i) => {
-                const variance = e.actualMin - e.scheduledMin;
+                const variance = e.actualMin - e.trackedMin;
                 const big = Math.abs(variance) > 60;
                 return (
                   <MobileRow
@@ -82,12 +82,12 @@ export default async function LaborReportPage() {
                     meta={formatMoney(e.costCents)}
                   >
                     <MobileField label="Scheduled" value={`${(e.scheduledMin / 60).toFixed(1)} h`} />
-                    <MobileField label="Actual" value={`${(e.actualMin / 60).toFixed(1)} h`} />
+                    <MobileField label="Actual" value={e.hasActual ? `${(e.actualMin / 60).toFixed(1)} h` : "Not clocked"} />
                     <MobileField
                       label="Variance"
                       value={
                         <span className={big ? "text-warning" : undefined}>
-                          {variance > 0 ? "+" : ""}{(variance / 60).toFixed(1)} h
+                          {e.hasActual ? `${variance > 0 ? "+" : ""}${(variance / 60).toFixed(1)} h` : "—"}
                         </span>
                       }
                     />

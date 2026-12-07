@@ -181,11 +181,11 @@ export function CashEntry({
                 ) : null}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="grid gap-1.5">
+                  <div className="grid gap-2">
                     <Label htmlFor="weather">Weather</Label>
                     <Input id="weather" placeholder="Sunny, Rainy, Snowy..." value={weather} onChange={(e) => setWeather(e.target.value)} />
                   </div>
-                  <div className="grid gap-1.5">
+                  <div className="grid gap-2">
                     <Label htmlFor="event">Event tag</Label>
                     <Select value={eventId || "none"} onValueChange={(v) => setEventId(v === "none" ? "" : v)}>
                       <SelectTrigger id="event"><SelectValue placeholder="None" /></SelectTrigger>
@@ -204,7 +204,7 @@ export function CashEntry({
                   </div>
                 </div>
 
-                <div className="grid gap-1.5">
+                <div className="grid gap-2">
                   <Label htmlFor="se">Special events / menu specials</Label>
                   <Textarea id="se" rows={2} value={specialEvents} onChange={(e) => setSpecialEvents(e.target.value)} placeholder="e.g. Strawberry Turnover, Spicy Teen burger, $6 Buddy bundle" />
                 </div>
@@ -217,7 +217,7 @@ export function CashEntry({
                   <Field id="paidIn" label="Paid into till" value={paidIn} setter={setPaidIn} />
                   {/* Read-only on purpose: it adds up the Payouts tab, so
                       there is no total here to disagree with the list. */}
-                  <div className="grid gap-1.5">
+                  <div className="grid gap-2">
                     <Label className="text-xs">Paid out of till</Label>
                     <div
                       data-testid="paid-out-total"
@@ -232,7 +232,7 @@ export function CashEntry({
                   <Field id="expected" label="Expected takings" value={expected} setter={setExpected} hint={expectedSuggestion > 0 ? `Sales recorded: ${fmt(expectedSuggestion)}` : "The day's net sales"} />
                 </div>
 
-                <div className="grid gap-1.5">
+                <div className="grid gap-2">
                   <Label htmlFor="notes">Notes</Label>
                   <Textarea id="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
                 </div>
@@ -492,7 +492,7 @@ function DeleteCloseButton({
 
 function Field({ id, label, value, setter, hint }: { id: string; label: string; value: string; setter: (v: string) => void; hint?: string }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-2">
       <Label htmlFor={id} className="text-xs">{label}</Label>
       <Input id={id} type="number" step="0.01" min="0" value={value} onChange={(e) => setter(e.target.value)} className="num text-right h-8" />
       {hint && <span className="text-2xs text-muted-foreground">{hint}</span>}
@@ -527,7 +527,7 @@ function BalancingOverview({ cash, credit, deposits, payouts, paidIn, opening, e
     <Card>
       <CardHeader><CardTitle>Balancing overview</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm" data-testid="balancing">
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <Row label="Cash counted in the till" value={fmt(cash)} />
           <Row op="+" label="Card takings" value={fmt(credit)} />
           <Row op="+" label="Banked during the day" value={fmt(deposits)} testId="deposits" />
@@ -628,19 +628,19 @@ function AddDeposit({ businessDate }: { businessDate: string }) {
 
   return (
     <form onSubmit={add} className="rounded-md border bg-muted/30 p-3 grid grid-cols-1 md:grid-cols-[auto_auto_1fr_1fr_auto] gap-3 items-end">
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="amt" className="text-xs">Cash *</Label>
         <Input id="amt" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="num text-right w-32 h-8" required />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="bag" className="text-xs">Bag Code</Label>
         <Input id="bag" value={bagCode} onChange={(e) => setBagCode(e.target.value)} className="w-32 h-8 font-mono" placeholder="F3159311" />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="prep" className="text-xs">Prepared By</Label>
         <Input id="prep" value={preparedBy} onChange={(e) => setPreparedBy(e.target.value)} className="h-8" />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="dnotes" className="text-xs">Notes</Label>
         <Input id="dnotes" value={notes} onChange={(e) => setNotes(e.target.value)} className="h-8" />
       </div>
@@ -675,7 +675,7 @@ function PayoutFields({
 }) {
   return (
     <>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor={`${idPrefix}-amt`} className="text-xs">Amount *</Label>
         <Input
           id={`${idPrefix}-amt`} type="number" step="0.01" min="0.01"
@@ -683,7 +683,7 @@ function PayoutFields({
           className="num text-right w-32 h-8" required
         />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor={`${idPrefix}-reason`} className="text-xs">What for *</Label>
         <Input
           id={`${idPrefix}-reason`} value={draft.reason}
@@ -691,7 +691,7 @@ function PayoutFields({
           className="h-8" placeholder="e.g. bag of ice, milk run" required
         />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor={`${idPrefix}-to`} className="text-xs">Paid to</Label>
         <Input
           id={`${idPrefix}-to`} value={draft.paidTo}
@@ -699,7 +699,7 @@ function PayoutFields({
           className="h-8" placeholder="who took the cash"
         />
       </div>
-      <div className="grid gap-1.5 min-w-[160px]">
+      <div className="grid gap-2 min-w-[160px]">
         <Label htmlFor={`${idPrefix}-kind`} className="text-xs">Type</Label>
         <Select value={draft.kind} onValueChange={(v) => set({ kind: v as PayoutKind })}>
           <SelectTrigger id={`${idPrefix}-kind`} className="h-8"><SelectValue /></SelectTrigger>
@@ -710,7 +710,7 @@ function PayoutFields({
           </SelectContent>
         </Select>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor={`${idPrefix}-ref`} className="text-xs">Receipt</Label>
         <Input
           id={`${idPrefix}-ref`} value={draft.reference}

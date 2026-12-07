@@ -26,7 +26,7 @@ export function SyncButton() {
           }
         })
       }
-      className="lg-press -mr-1.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-70"
+      className="lg-press -mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-70"
     >
       <RefreshCw className={`h-[18px] w-[18px] ${pending ? "animate-spin" : ""}`} aria-hidden />
     </button>

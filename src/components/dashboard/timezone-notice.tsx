@@ -76,7 +76,7 @@ export function TimezoneNotice({ businessTimezone }: { businessTimezone: string 
     so the two read as one kind of thing rather than two competing styles.
   */
   return (
-    <div className="rounded-[18px] border border-warning-border bg-warning-muted px-3.5 py-2 text-[12.5px] text-warning-ink">
+    <div className="rounded-[18px] border border-warning-border bg-warning-muted px-4 py-2 text-[12.5px] text-warning-ink">
       <div className="flex items-center gap-3">
         <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-amber text-amber-foreground">
           <AlertTriangle className="h-3 w-3" aria-hidden />
@@ -99,7 +99,7 @@ export function TimezoneNotice({ businessTimezone }: { businessTimezone: string 
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
       </div>
-      <details className="group pb-1 pl-[34px]">
+      <details className="group pb-1 pl-9">
         <summary className="cursor-pointer list-none text-xs text-warning-ink/80 underline underline-offset-2 group-open:no-underline">
           Why this matters
         </summary>

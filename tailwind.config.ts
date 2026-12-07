@@ -70,6 +70,8 @@ const config: Config = {
           DEFAULT: "hsl(var(--accent))",
           foreground: "hsl(var(--accent-foreground))",
         },
+        elevated: "hsl(var(--elevated))",
+        overlay: "hsl(var(--overlay))",
         popover: {
           DEFAULT: "hsl(var(--popover))",
           foreground: "hsl(var(--popover-foreground))",
@@ -186,6 +188,9 @@ const config: Config = {
         float: "var(--shadow-lg)",
         pop: "var(--shadow-pop)",
         glow: "0 0 0 1px hsl(var(--brand) / 0.25)",
+        "depth-1": "var(--depth-1)",
+        "depth-2": "var(--depth-2)",
+        "depth-3": "var(--depth-3)",
       },
       keyframes: {
         "fade-in-up": {

@@ -120,7 +120,7 @@ export default async function ExpensesPage({
                   <TableRow key={e.id}>
                     <TableCell className="text-muted-foreground">{fmtDate(e.businessDate)}</TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <Badge variant="muted">{CAT_LABEL[e.category]}</Badge>
                         {e.isIncentive && (
                           <Badge variant="warning" className="gap-1"><Sparkles className="h-3 w-3" /> Incentive</Badge>
@@ -129,14 +129,14 @@ export default async function ExpensesPage({
                     </TableCell>
                     <TableCell className="text-muted-foreground">{e.description ?? "—"}</TableCell>
                     <TableCell>
-                      <div className="flex flex-col gap-0.5">
+                      <div className="flex flex-col gap-1">
                         {e.vendor && (
                           <span className="text-xs">
                             <Badge variant="brand">{e.vendor.name}</Badge>
                           </span>
                         )}
                         {e.event && (
-                          <span className="inline-flex items-center gap-1.5 text-xs">
+                          <span className="inline-flex items-center gap-2 text-xs">
                             <EventMark name={e.event.name} size="xs" />
                             {e.event.name}
                           </span>

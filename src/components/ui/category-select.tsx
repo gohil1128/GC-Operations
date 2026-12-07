@@ -83,7 +83,7 @@ export function CategorySelect({
     return (
       <>
         {name && <input type="hidden" name={name} value={current ?? ""} />}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <Input
             ref={inputRef}
             id={id}
@@ -127,7 +127,7 @@ export function CategorySelect({
           ))}
           {hasCustom && <SelectItem value={current!}>{current}</SelectItem>}
           <SelectItem value={ADD_NEW}>
-            <span className="flex items-center gap-1.5 text-muted-foreground">
+            <span className="flex items-center gap-2 text-muted-foreground">
               <Plus className="h-3.5 w-3.5" aria-hidden />
               Add a category…
             </span>

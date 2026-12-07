@@ -1,0 +1,153 @@
+import Anthropic from "@anthropic-ai/sdk";
+
+/*
+  Which model answers the assistant.
+
+  Default: Claude Sonnet 5.5 through the Anthropic API (ANTHROPIC_API_KEY).
+  Optional: any OpenAI-compatible chat-completions service — Groq's free plan,
+  OpenRouter, Gemini's compatible endpoint, a self-hosted model — chosen with
+
+    ASSISTANT_PROVIDER=openai-compatible
+    ASSISTANT_BASE_URL=https://api.groq.com/openai/v1
+    ASSISTANT_API_KEY=...
+    ASSISTANT_MODEL=openai/gpt-oss-120b
+
+  The conversation is kept in one shape (Anthropic's content blocks) whatever
+  answers it, and translated on the way to and from the other service, so the
+  chat panel, the tools and the confirm step are the same either way. Writes
+  still only happen after the person taps Confirm, so a weaker model can
+  prepare a wrong change but cannot make one.
+*/
+
+type Msg = Anthropic.Beta.BetaMessageParam;
+type Tool = Anthropic.Beta.BetaTool;
+export type Turn = {
+  content: Anthropic.Beta.BetaContentBlock[] | Anthropic.Beta.BetaContentBlockParam[];
+  stop: string | null;
+  usage: { input: number; output: number; cacheRead: number; cacheWrite: number };
+  model: string;
+};
+
+export const ANTHROPIC_MODEL = "claude-sonnet-5-5";
+
+export function assistantProvider(): "anthropic" | "openai-compatible" {
+  return process.env.ASSISTANT_PROVIDER === "openai-compatible" ? "openai-compatible" : "anthropic";
+}
+
+/** True when the chosen provider has what it needs to run. */
+export function assistantConfigured(): boolean {
+  return assistantProvider() === "anthropic"
+    ? Boolean(process.env.ANTHROPIC_API_KEY)
+    : Boolean(process.env.ASSISTANT_BASE_URL && process.env.ASSISTANT_API_KEY && process.env.ASSISTANT_MODEL);
+}
+
+export async function runTurn(system: string, tools: Tool[], messages: Msg[]): Promise<Turn> {
+  return assistantProvider() === "anthropic" ? anthropicTurn(system, tools, messages) : openaiTurn(system, tools, messages);
+}
+
+/* ── Claude ── */
+
+async function anthropicTurn(system: string, tools: Tool[], messages: Msg[]): Promise<Turn> {
+  const client = new Anthropic({ timeout: 50_000, maxRetries: 1 });
+  const res = await client.beta.messages.create({
+    model: ANTHROPIC_MODEL,
+    max_tokens: 16000,
+    // A request the safety classifiers decline is re-run on another model
+    // inside the same call rather than failing the turn.
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    cache_control: { type: "ephemeral" },
+    // Look-up-and-fill-in work: low effort is plenty and keeps it quick.
+    output_config: { effort: "low" },
+    system,
+    tools,
+    messages,
+  });
+  return {
+    content: res.content,
+    stop: res.stop_reason,
+    model: res.model,
+    usage: {
+      input: res.usage.input_tokens,
+      output: res.usage.output_tokens,
+      cacheRead: res.usage.cache_read_input_tokens ?? 0,
+      cacheWrite: res.usage.cache_creation_input_tokens ?? 0,
+    },
+  };
+}
+
+/* ── any OpenAI-compatible service ── */
+
+type OAIMessage =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+const blocksOf = (m: Msg) => (typeof m.content === "string" ? [{ type: "text", text: m.content } as const] : m.content);
+
+/** Anthropic-shaped history → chat-completions messages. Thinking and other Claude-only blocks are left out. */
+export function toOpenAIMessages(system: string, messages: Msg[]): OAIMessage[] {
+  const out: OAIMessage[] = [{ role: "system", content: system }];
+  for (const m of messages) {
+    const blocks = blocksOf(m) as Array<{ type: string; [k: string]: unknown }>;
+    const text = blocks.filter((b) => b.type === "text").map((b) => String(b.text ?? "")).join("\n").trim();
+    if (m.role === "assistant") {
+      const calls = blocks.filter((b) => b.type === "tool_use").map((b) => ({
+        id: String(b.id), type: "function" as const, function: { name: String(b.name), arguments: JSON.stringify(b.input ?? {}) },
+      }));
+      if (text || calls.length) out.push({ role: "assistant", content: text || null, ...(calls.length ? { tool_calls: calls } : {}) });
+    } else {
+      for (const b of blocks.filter((b) => b.type === "tool_result")) {
+        const c = b.content;
+        const body = typeof c === "string" ? c : Array.isArray(c) ? c.map((x: { text?: string }) => x.text ?? "").join("\n") : "";
+        out.push({ role: "tool", tool_call_id: String(b.tool_use_id), content: b.is_error ? `Error: ${body}` : body });
+      }
+      if (text) out.push({ role: "user", content: text });
+    }
+  }
+  return out;
+}
+
+async function openaiTurn(system: string, tools: Tool[], messages: Msg[]): Promise<Turn> {
+  const base = String(process.env.ASSISTANT_BASE_URL).replace(/\/+$/, "");
+  const model = String(process.env.ASSISTANT_MODEL);
+  const res = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${process.env.ASSISTANT_API_KEY}` },
+    body: JSON.stringify({
+      model,
+      messages: toOpenAIMessages(system, messages),
+      tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })),
+      tool_choice: "auto",
+      max_tokens: 4096,
+    }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => "")).slice(0, 300);
+    throw new ProviderError(res.status, `The assistant service returned ${res.status}. ${detail}`);
+  }
+  const data = (await res.json()) as {
+    choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] }; finish_reason?: string }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
+  const msg = data.choices?.[0]?.message ?? {};
+  const content: Anthropic.Beta.BetaContentBlockParam[] = [];
+  if (msg.content) content.push({ type: "text", text: msg.content });
+  for (const c of msg.tool_calls ?? []) {
+    let input: Record<string, unknown> = {};
+    try { input = JSON.parse(c.function.arguments || "{}"); } catch { input = {}; }
+    content.push({ type: "tool_use", id: c.id || `call_${Math.random().toString(36).slice(2, 10)}`, name: c.function.name, input });
+  }
+  if (content.length === 0) content.push({ type: "text", text: "Sorry, I could not answer that." });
+  return {
+    content,
+    stop: msg.tool_calls?.length ? "tool_use" : "end_turn",
+    model,
+    usage: { input: data.usage?.prompt_tokens ?? 0, output: data.usage?.completion_tokens ?? 0, cacheRead: 0, cacheWrite: 0 },
+  };
+}
+
+export class ProviderError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}

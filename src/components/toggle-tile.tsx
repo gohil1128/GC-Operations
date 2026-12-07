@@ -20,14 +20,14 @@ export function ToggleTile({
   return (
     <label
       className={cn(
-        "lg-press flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
+        "lg-press flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
         checked ? "border-brand/40 bg-brand-muted/60" : "border-border-soft bg-muted/50",
         className,
       )}
     >
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium leading-snug">{title}</span>
-        {detail && <span className="mt-0.5 block text-2xs leading-snug text-muted-foreground">{detail}</span>}
+        {detail && <span className="mt-1 block text-2xs leading-snug text-muted-foreground">{detail}</span>}
       </span>
       {aside && <span className="shrink-0 text-2xs text-muted-foreground">{aside}</span>}
       <input type="checkbox" className="peer sr-only" checked={checked} onChange={onChange} />

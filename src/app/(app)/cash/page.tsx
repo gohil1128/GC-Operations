@@ -163,7 +163,7 @@ export default async function CashPage() {
                     </TableCell>
                     <TableCell>
                       {c.event ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs">
+                        <span className="inline-flex items-center gap-2 text-xs">
                           <EventMark name={c.event.name} size="xs" />
                           {c.event.name}
                         </span>
@@ -237,7 +237,7 @@ export default async function CashPage() {
                   className="col-span-2"
                   value={
                     c.event ? (
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-2">
                         <EventMark name={c.event.name} size="xs" />
                         {c.event.name}
                       </span>
@@ -284,7 +284,7 @@ export default async function CashPage() {
             exact.
           */}
           {position.paidOutByKind.length > 1 && (
-            <div className="flex flex-wrap gap-x-5 gap-y-1.5 border-b border-border-soft px-4 py-2.5 text-2xs text-muted-foreground sm:px-5">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 border-b border-border-soft px-4 py-3 text-2xs text-muted-foreground sm:px-5">
               {position.paidOutByKind.map((k) => (
                 <span key={k.kind}>
                   {payoutKindLabel(k.kind)}{" "}

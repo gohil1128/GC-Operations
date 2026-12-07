@@ -48,15 +48,15 @@ export function InviteUserButton() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="grid gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="iu-name">Name</Label>
               <Input id="iu-name" name="name" required placeholder="e.g. Harshraj Gohil" autoFocus />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="iu-email">Email</Label>
               <Input id="iu-email" name="email" type="email" required placeholder="cofounder@example.com" />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="iu-role">Role</Label>
               {/* Staff is the default: it is the role most people added to a
                   team should have, and the one whose mistake is cheapest. */}

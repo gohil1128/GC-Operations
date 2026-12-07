@@ -96,7 +96,7 @@ export function ReassignCard({
       </div>
 
       {total > 0 && (
-        <div className="mt-4 flex flex-wrap items-end gap-2.5">
+        <div className="mt-4 flex flex-wrap items-end gap-3">
           <div className="grid min-w-[220px] gap-1">
             <Label className="text-xs">Move to</Label>
             <Select value={toId} onValueChange={setToId}>
@@ -126,9 +126,9 @@ export function ReassignCard({
                   Every record below moves to <span className="font-semibold text-foreground">{target?.name}</span>.
                   This changes who created them — the amounts, dates and everything else stay exactly the same.
                 </p>
-                <ul className="num rounded-lg border border-border bg-muted/30 p-2.5 text-xs">
+                <ul className="num rounded-lg border border-border bg-muted/30 p-3 text-xs">
                   {lines.map((l) => (
-                    <li key={l.label} className="flex items-center justify-between py-0.5">
+                    <li key={l.label} className="flex items-center justify-between py-1">
                       <span>{l.label}</span>
                       <span className="font-medium">{l.n}</span>
                     </li>

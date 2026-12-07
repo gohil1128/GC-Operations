@@ -99,13 +99,13 @@ function VendorRow({ vendor, payment, yearMonth }: { vendor: Vendor; payment: Pa
           {!vendor.isActive && <Badge variant="muted">Inactive</Badge>}
           {payment.paid && <Badge variant="success" className="gap-1"><Check className="h-3 w-3" /> Paid this month</Badge>}
         </div>
-        <div className="flex items-center gap-3 text-2xs text-muted-foreground mt-0.5">
+        <div className="flex items-center gap-3 text-2xs text-muted-foreground mt-1">
           {vendor.country && <span className="inline-flex items-center gap-1"><Globe2 className="h-3 w-3" /> {vendor.country}</span>}
           <span className="inline-flex items-center gap-1"><BadgeDollarSign className="h-3 w-3" /> {formatMoney(vendor.monthlyFeeCents)} {vendor.currency} / mo</span>
           {vendor.isFlatFee && <span>· Flat fee, no tax</span>}
         </div>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         <PayThisMonthButton vendor={vendor} yearMonth={yearMonth} alreadyPaid={payment.paid} />
         <IncentiveButton vendor={vendor} />
         <EditVendorButton vendor={vendor} />
@@ -193,23 +193,23 @@ function VendorForm({
   return (
     <form onSubmit={onSubmit} className="grid gap-3">
       <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="vd-name">Name</Label>
           <Input id="vd-name" name="name" required defaultValue={initial?.name} placeholder="e.g. Priya Designs" autoFocus />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="vd-role">Role</Label>
           <Input id="vd-role" name="role" defaultValue={initial?.role ?? ""} placeholder="Graphic Designer" />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="vd-country">Country</Label>
           <Input id="vd-country" name="country" defaultValue={initial?.country ?? ""} placeholder="India" />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="vd-fee">Monthly fee</Label>
-          <div className="flex gap-1.5">
+          <div className="flex gap-2">
             <Input id="vd-fee" name="monthlyFeeDollars" type="number" step="0.01" min="0" required
               defaultValue={initial ? fromCents(initial.monthlyFeeCents).toString() : "0"} className="flex-1" />
             <Select name="currency" defaultValue={initial?.currency ?? "CAD"}>
@@ -221,7 +221,7 @@ function VendorForm({
           </div>
         </div>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="vd-cat">Default expense category</Label>
         <Select name="defaultCategory" defaultValue={initial?.defaultCategory ?? "CONTRACTOR"}>
           <SelectTrigger id="vd-cat"><SelectValue /></SelectTrigger>
@@ -239,7 +239,7 @@ function VendorForm({
         <input type="checkbox" name="isActive" value="true" defaultChecked={initial?.isActive ?? true} />
         <span>Active</span>
       </label>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="vd-notes">Notes</Label>
         <Textarea id="vd-notes" name="notes" rows={2} defaultValue={initial?.notes ?? ""} placeholder="Payment method, contract terms..." />
       </div>
@@ -286,17 +286,17 @@ function PayThisMonthButton({ vendor, yearMonth, alreadyPaid }: { vendor: Vendor
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="pay-date">Payment date</Label>
               <Input id="pay-date" name="businessDate" type="date" required defaultValue={defaultDate} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="pay-amount">Amount ({vendor.currency})</Label>
               <Input id="pay-amount" name="amountDollars" type="number" step="0.01" min="0.01" required
                 defaultValue={fromCents(vendor.monthlyFeeCents).toString()} autoFocus />
             </div>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="pay-desc">Note (optional)</Label>
             <Input id="pay-desc" name="description" placeholder={`e.g. ${new Date().toLocaleString(APP_LOCALE, { month: "long" })} retainer`} />
           </div>
@@ -333,7 +333,7 @@ function IncentiveButton({ vendor }: { vendor: Vendor }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="gap-1.5">
+        <Button size="sm" variant="outline" className="gap-2">
           <Sparkles className="h-3.5 w-3.5 text-warning" /> Incentive
         </Button>
       </DialogTrigger>
@@ -347,20 +347,20 @@ function IncentiveButton({ vendor }: { vendor: Vendor }) {
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="inc-date">Date</Label>
               <Input id="inc-date" name="businessDate" type="date" required defaultValue={today} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="inc-amount">Amount ({vendor.currency})</Label>
               <Input id="inc-amount" name="amountDollars" type="number" step="0.01" min="0.01" required autoFocus />
             </div>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="inc-perf">What performed well?</Label>
             <Input id="inc-perf" name="performanceNote" placeholder="e.g. Reel hit 100K views" />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="inc-desc">Description (optional)</Label>
             <Input id="inc-desc" name="description" placeholder="Internal note" />
           </div>

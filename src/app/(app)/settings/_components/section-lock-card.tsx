@@ -93,7 +93,7 @@ export function SectionLockCard({
       </fieldset>
 
       <form onSubmit={setPinSubmit} className="grid items-end gap-2 sm:grid-cols-[auto_auto]">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="section-pin-set">{hasPin ? "Change my PIN (4 digits)" : "Set my PIN (4 digits)"}</Label>
           {/* Masked for the same reason as the gate itself: this is set at the
               counter, and a PIN typed in the clear here is one somebody behind

@@ -56,12 +56,12 @@ export function SettingsNavigator({ className }: { className?: string }) {
       key={`${s.label}-${s.href}`}
       href={s.href}
       onClick={(e) => onPick(e, s)}
-      className="lg-press flex min-h-11 items-center gap-3.5 rounded-2xl px-3 py-2 hover:bg-muted/60 active:bg-muted/60"
+      className="lg-press flex min-h-11 items-center gap-4 rounded-2xl px-3 py-2 hover:bg-muted/60 active:bg-muted/60"
     >
       <SettingIcon name={s.icon ?? s.id} className={cn("shrink-0", s.id === "danger-zone" ? "text-destructive" : "text-brand-ink")} />
       <span className="min-w-0 flex-1">
         <span className={cn("block text-[15px] leading-tight", s.id === "danger-zone" && "text-destructive")}>{s.label}</span>
-        {showHint && <span className="mt-0.5 block truncate text-2xs text-muted-foreground">{s.group} · {s.hint}</span>}
+        {showHint && <span className="mt-1 block truncate text-2xs text-muted-foreground">{s.group} · {s.hint}</span>}
       </span>
     </Link>
   );
@@ -103,7 +103,7 @@ export function SettingsNavigator({ className }: { className?: string }) {
           const items = SETTINGS.filter((s) => s.group === g);
           return (
             <section key={g} aria-label={g}>
-              <h2 className="mb-0.5 px-3 text-[11px] font-medium tracking-[0.04em] text-muted-foreground/80">{g}</h2>
+              <h2 className="mb-1 px-3 text-[11px] font-medium tracking-[0.04em] text-muted-foreground/80">{g}</h2>
               <div>{items.map((s) => row(s))}</div>
             </section>
           );

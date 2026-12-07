@@ -101,7 +101,7 @@ export function SquareSalesSummaryImporter({
 
   return (
     <form onSubmit={onSubmit} className="grid min-w-0 gap-3 [&>*]:min-w-0">
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="ss-file">Sales Summary CSV file</Label>
         <input
           id="ss-file"
@@ -115,7 +115,7 @@ export function SquareSalesSummaryImporter({
         {fileName && <span className="text-2xs text-muted-foreground">{fileName}</span>}
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="ss-date">Business date</Label>
         <Input
           id="ss-date"
@@ -131,7 +131,7 @@ export function SquareSalesSummaryImporter({
       </div>
 
       {events.length > 0 && (
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="ss-event">Tag with an event (optional)</Label>
           <Select value={eventId} onValueChange={setEventId}>
             <SelectTrigger id="ss-event">
@@ -169,7 +169,7 @@ export function SquareSalesSummaryImporter({
             {result.businessDate} · {result.totals.txnCount} transactions
             {selectedEvent && <span className="text-muted-foreground"> · tagged &quot;{selectedEvent.name}&quot;</span>}
           </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-muted-foreground">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground">
             <span><span className="font-medium text-foreground">Net sales:</span> <span className="num">{money(result.totals.netCents)}</span></span>
             <span><span className="font-medium text-foreground">Tax:</span> <span className="num">{money(result.totals.taxCents)}</span></span>
             <span><span className="font-medium text-foreground">Tips:</span> <span className="num">{money(result.totals.tipsCents)}</span></span>

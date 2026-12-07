@@ -57,7 +57,7 @@ export default async function EventsPage({
           </div>
         )}
         {all.length > 0 && (
-          <div className="mb-4 hidden flex-wrap items-center gap-1.5 lg:flex">
+          <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
             {EVENT_FILTERS.map((f) => {
               const n = f.key === "all" ? all.length : (counts[f.key] ?? 0);
               const active = filter === f.key;
@@ -67,7 +67,7 @@ export default async function EventsPage({
                   href={f.key === "all" ? "/events" : `/events?show=${f.key}`}
                   aria-current={active ? "true" : undefined}
                   className={cn(
-                    "touch-target inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors",
+                    "touch-target inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs transition-colors",
                     active
                       ? "border-highlight bg-highlight font-semibold text-highlight-foreground"
                       : "border-input bg-card text-secondary-foreground hover:bg-accent",

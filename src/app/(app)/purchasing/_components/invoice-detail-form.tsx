@@ -211,11 +211,11 @@ export function InvoiceDetailForm({ invoiceId, initial, events = [], readOnly }:
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="invDate">Invoice Date</Label>
           <Input id="invDate" type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} disabled={readOnly} required />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="dr">Date Received</Label>
           <Input id="dr" type="date" value={dateReceived} onChange={(e) => setDateReceived(e.target.value)} disabled={readOnly} required />
         </div>
@@ -250,11 +250,11 @@ export function InvoiceDetailForm({ invoiceId, initial, events = [], readOnly }:
       )}
 
       {/* Attached photo of the paper invoice — editable even when closed */}
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label>Invoice photo / PDF {imagePending && <span className="text-2xs text-muted-foreground">· saving…</span>}</Label>
         {image ? (
           <div className="grid gap-3">
-            <div className="flex flex-wrap items-start gap-2.5">
+            <div className="flex flex-wrap items-start gap-3">
               <AttachmentViewer invoiceId={invoiceId} label="View the attached invoice" title="Invoice">
                 {image.startsWith("data:application/pdf") ? (
                   <span className="grid h-24 w-20 place-items-center rounded-lg border bg-muted/40 text-xs font-medium hover:bg-accent transition-colors">
@@ -292,7 +292,7 @@ export function InvoiceDetailForm({ invoiceId, initial, events = [], readOnly }:
             <div className="flex flex-wrap items-center gap-3">
               <PhotoInput onPick={addPage} disabled={imagePending} allowPdf />
               <span className="text-xs text-muted-foreground">Add another page</span>
-              <button type="button" onClick={() => saveImage(null)} className="ml-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-destructive">
+              <button type="button" onClick={() => saveImage(null)} className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-destructive">
                 <X className="h-3.5 w-3.5" /> Remove page 1
               </button>
             </div>
@@ -305,7 +305,7 @@ export function InvoiceDetailForm({ invoiceId, initial, events = [], readOnly }:
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {events.length > 0 && (
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="inv-event">Event {eventPending && <span className="text-2xs text-muted-foreground">· saving…</span>}</Label>
             <Select value={eventId} onValueChange={onEventChange}>
               <SelectTrigger id="inv-event"><SelectValue placeholder="No event" /></SelectTrigger>
@@ -327,14 +327,14 @@ export function InvoiceDetailForm({ invoiceId, initial, events = [], readOnly }:
             <span className="text-2xs text-muted-foreground">Saved instantly — works even when the invoice is closed.</span>
           </div>
         )}
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="inv-category">Category {categoryPending && <span className="text-2xs text-muted-foreground">· saving…</span>}</Label>
           <CategorySelect id="inv-category" options={INVOICE_CATEGORIES} value={category} onValueChange={onCategoryChange} />
           <span className="text-2xs text-muted-foreground">Saved instantly.</span>
         </div>
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="memo">Internal Memo</Label>
         <Textarea id="memo" rows={2} value={internalMemo} onChange={(e) => setInternalMemo(e.target.value)} disabled={readOnly} />
       </div>
@@ -354,7 +354,7 @@ export function InvoiceDetailForm({ invoiceId, initial, events = [], readOnly }:
 
 function Field({ id, label, value, onChange, disabled }: { id: string; label: string; value: string; onChange: (v: string) => void; disabled: boolean }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-2">
       <Label htmlFor={id} className="text-xs">{label}</Label>
       <Input id={id} type="number" step="0.01" min="0" value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="num text-right h-8" />
     </div>
@@ -363,7 +363,7 @@ function Field({ id, label, value, onChange, disabled }: { id: string; label: st
 
 function Read({ label, value, bold, accent }: { label: string; value: string; bold?: boolean; accent?: boolean }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-2">
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className={`text-sm num h-8 inline-flex items-center ${bold ? "font-semibold" : ""} ${accent ? "text-primary" : ""}`}>{value}</span>
     </div>

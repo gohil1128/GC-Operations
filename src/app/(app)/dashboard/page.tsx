@@ -107,7 +107,7 @@ export default async function DashboardPage({
     pnlByEvent(scope.businessId, scope.locationId, { start: range.start, end: range.end }),
     getInvoiceTracking(scope.locationId),
     listOpenInvoicesDue(scope.locationId, 3),
-    getPriorNetSales(scope.locationId, { start: range.start, end: range.end }),
+    getPriorNetSales(scope.businessId, scope.locationId, range.eventId ?? null),
     listUpcomingEvents(scope.businessId, now, 3),
     findUncountedDrawers(scope.locationId),
   ]);
@@ -149,7 +149,7 @@ export default async function DashboardPage({
   const profitCents = focus?.profitCents ?? 0;
   const txns = focus?.txns ?? 0;
 
-  const deltaPct = priorNetSales ? ((netSalesCents - priorNetSales) / priorNetSales) * 100 : null;
+  const deltaPct = priorNetSales ? ((netSalesCents - priorNetSales.cents) / priorNetSales.cents) * 100 : null;
   const avgTicketCents = txns > 0 ? Math.round(safeDivide(netSalesCents, txns)) : 0;
 
   const kpis: Kpi[] = [
@@ -163,7 +163,7 @@ export default async function DashboardPage({
         deltaPct === null
           ? null
           : { text: formatPercent(Math.abs(deltaPct)), tone: deltaPct >= 0 ? "up" : "down" },
-      sub: deltaPct === null ? "No earlier period to compare" : "vs previous period",
+      sub: deltaPct === null || !priorNetSales ? "No earlier event to compare" : `vs ${priorNetSales.label}`,
     },
     {
       label: "Profit",
@@ -175,7 +175,7 @@ export default async function DashboardPage({
       delta:
         pnlLocked || netSalesCents === 0
           ? null
-          : { text: formatPercent(focus?.marginPct ?? 0), tone: profitCents >= 0 ? "up" : "down" },
+          : { text: formatPercent(Math.abs(focus?.marginPct ?? 0)), tone: profitCents >= 0 ? "up" : "down" },
       sub: pnlLocked ? "Locked" : netSalesCents > 0 ? "margin on net sales" : "No sales in range",
     },
     {
@@ -231,7 +231,7 @@ export default async function DashboardPage({
           <h1 className="font-display text-[24px] font-bold tracking-[-0.025em] sm:text-[26px] sm:font-semibold">
             Good {partOfDay}, {firstName}
           </h1>
-          <p className="mt-[3px] hidden text-[13px] text-muted-foreground sm:block">
+          <p className="mt-1 hidden text-[13px] text-muted-foreground sm:block">
             Here&apos;s where things stand · {range.subLabel}
           </p>
         </div>
@@ -259,7 +259,7 @@ export default async function DashboardPage({
         <Dismissible
           id={`cash-close:${uncounted.latest ? uncounted.latest.toISOString().slice(0, 10) : "x"}:${uncounted.count}`}
           label="Dismiss this notice"
-          className="gap-3 rounded-[14px] border border-warning-border bg-warning-muted px-3.5 py-[11px] text-[12.5px] text-warning-ink"
+          className="gap-3 rounded-[14px] border border-warning-border bg-warning-muted px-4 py-3 text-[12.5px] text-warning-ink"
         >
           <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-amber text-amber-foreground">
             <AlertTriangle className="h-3 w-3" aria-hidden />
@@ -300,13 +300,13 @@ export default async function DashboardPage({
             <EventControl events={eventOptions} activeKey={range.key} activeLabel={range.label} basePath="/dashboard" prefix="Net sales" />
           }
           syncSlot={squareOn + mailOn > 0 ? <SyncButton /> : undefined}
-          delta={deltaPct === null ? null : { text: formatPercent(Math.abs(deltaPct)), up: deltaPct >= 0 }}
+          delta={deltaPct === null || !priorNetSales ? null : { text: formatPercent(Math.abs(deltaPct)), up: deltaPct >= 0, vs: priorNetSales.label }}
           days={tradingDays}
           canCloseDrawer={can(scope.role, "cash")}
           canLogInvoice={can(scope.role, "purchasing")}
         />
         {show("kpis") && (
-          <KpiStrip items={kpis.slice(1)} className="mt-0 grid-cols-3 gap-2.5 sm:gap-3 lg:grid-cols-1" />
+          <KpiStrip items={kpis.slice(1)} className="mt-0 grid-cols-3 gap-3 sm:gap-3 lg:grid-cols-1" />
         )}
       </div>
 
@@ -328,35 +328,26 @@ export default async function DashboardPage({
       <div className={cn("mt-7 grid gap-5", show("pnl") && railCards > 0 && "lg:grid-cols-[minmax(0,1fr)_300px]")}>
         {show("pnl") && (
         <section className="min-w-0">
-          <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="flex items-center gap-1.5 font-display text-xl font-semibold">
-              Profit &amp; loss statement
+          <header className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
+              Profit &amp; loss
               {/* The tiny lock: add a personal PIN here, or re-lock. Not shown while locked. */}
               {!pnlLocked && <PnlLock userId={scope.userId} />}
             </h2>
             {/* Not rendered rather than CSS-hidden: a locked page should not
                 carry a live link to its own export, even an invisible one. */}
             {!pnlLocked && (
-            <div className="flex shrink-0 items-center gap-5">
-              {/* The statement's column headings already open an event, but
-                  that isn't discoverable — this names the destination. */}
-              <Link
-                href="/events"
-                className="relative inline-flex items-center gap-1 text-xs font-medium text-muted-foreground after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] hover:text-foreground hover:underline"
-              >
-                Browse events
-              </Link>
               <a
                 href="/api/exports/pnl"
-                className="relative inline-flex items-center gap-1 text-xs font-medium text-muted-foreground after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] hover:text-foreground hover:underline"
+                aria-label="Download the profit and loss CSV"
+                title="Download CSV"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                Export CSV
-                <Download className="h-3 w-3" aria-hidden />
+                <Download className="h-4 w-4" aria-hidden />
               </a>
-            </div>
             )}
           </header>
-          <div className="mt-3.5">
+          <div className="mt-4">
             {pnlLocked ? (
               <div className="panel flex flex-col items-center gap-3 p-8 text-center">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-muted">
@@ -390,7 +381,7 @@ export default async function DashboardPage({
           {show("invoicesDue") && <InvoicesDueCard invoices={dueInvoices} now={now} />}
           {show("upcomingEvents") && <UpcomingEventsCard events={upcoming} />}
         {show("itemMix") && (
-        <div className="panel min-w-0 p-[18px]">
+        <div className="panel min-w-0 p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold">Item mix</h2>
             {/* Points at /sales, which is the item-level page. Its label already

@@ -25,8 +25,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   if (state?.ok) {
     return (
-      <div className="grid gap-3.5">
-        <p className="flex items-center gap-2 rounded-2xl bg-success-muted px-3.5 py-3 text-sm text-success">
+      <div className="grid gap-4">
+        <p className="flex items-center gap-2 rounded-2xl bg-success-muted px-4 py-3 text-sm text-success">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           Password set. You can sign in with it now.
         </p>
@@ -41,9 +41,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <form action={formAction} className="grid gap-3.5">
+    <form action={formAction} className="grid gap-4">
       <input type="hidden" name="token" value={token} />
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="newPassword" className="text-xs text-muted-foreground">New password</Label>
         <Input
           id="newPassword"
@@ -56,7 +56,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         />
         <p className="text-2xs text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters.</p>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="confirmPassword" className="text-xs text-muted-foreground">Repeat new password</Label>
         <Input
           id="confirmPassword"
@@ -68,7 +68,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         />
       </div>
       {state?.error && (
-        <p className="rounded-2xl bg-destructive-muted px-3.5 py-2.5 text-xs text-destructive">{state.error}</p>
+        <p className="rounded-2xl bg-destructive-muted px-4 py-3 text-xs text-destructive">{state.error}</p>
       )}
       <Submit />
     </form>

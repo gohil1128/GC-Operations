@@ -15,6 +15,31 @@ export function newAvgCostCents(args: {
   return Math.round(total / qty);
 }
 
+/*
+  Undo a receipt's effect on the weighted average.
+
+  Removing a mistyped invoice line used to take the quantity back off the
+  shelf but leave the average where the mistake put it: 10 on hand at $1.00,
+  a line of 10 typed at $500.00 makes the average $250.50, and removing the
+  line left it at $250.50 with the original 10 still there. This backs the
+  line's value out: (onHand × avg − qty × unitCost) / (onHand − qty). When
+  that leaves nothing on hand, or the stock has since been used so the value
+  would go negative, the average is left alone rather than guessed.
+*/
+export function avgCostAfterReversal(args: {
+  currentOnHand: number;
+  currentAvgCostCents: number;
+  removedQty: number;
+  removedUnitCostCents: number;
+}): number {
+  const { currentOnHand, currentAvgCostCents, removedQty, removedUnitCostCents } = args;
+  const remaining = currentOnHand - removedQty;
+  if (remaining <= 0) return currentAvgCostCents;
+  const value = currentOnHand * currentAvgCostCents - removedQty * removedUnitCostCents;
+  if (value <= 0) return currentAvgCostCents;
+  return Math.round(value / remaining);
+}
+
 export function reorderSuggestion(args: {
   onHand: number;
   parLevel: number;

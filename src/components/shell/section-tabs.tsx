@@ -99,7 +99,7 @@ export function SectionTabs({ hub, role }: { hub: string; role: Role }) {
               href={p.href}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "relative z-10 min-h-11 flex-1 whitespace-nowrap px-3.5 pb-1 text-center text-[15px] font-semibold leading-[2.75rem] transition-colors duration-200",
+                "relative z-10 min-h-11 flex-1 whitespace-nowrap px-4 pb-1 text-center text-[15px] font-semibold leading-[2.75rem] transition-colors duration-200",
                 on ? "text-foreground" : "text-muted-foreground/80 hover:text-foreground",
               )}
             >

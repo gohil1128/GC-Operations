@@ -52,7 +52,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           <>
             <Link
               href={`/dashboard?event=${event.id}`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-[13px] font-medium transition-colors hover:bg-accent"
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-[13px] font-medium transition-colors hover:bg-accent"
             >
               On the dashboard
               <ExternalLink className="h-3.5 w-3.5" aria-hidden />
@@ -60,7 +60,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             <a
               href={`/api/exports/event-summary${q}`}
               aria-label="Export CSV"
-              className="inline-flex items-center gap-1.5 rounded-full bg-foreground/[0.06] px-3.5 py-2 text-[13px] font-medium text-foreground max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground"
+              className="inline-flex items-center gap-2 rounded-full bg-foreground/[0.06] px-4 py-2 text-[13px] font-medium text-foreground max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground"
             >
               <span className="max-sm:sr-only">Export CSV</span>
               <Download className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden />
@@ -79,7 +79,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             value={formatMoney(column?.profitCents ?? 0, { signed: true })}
             tone={(column?.profitCents ?? 0) < 0 ? "danger" : (column?.profitCents ?? 0) > 0 ? "success" : undefined}
           />
-          <Tile label="Margin" value={formatPercent(column?.marginPct ?? 0)} />
+          <Tile label="Margin" value={column && column.netSalesCents > 0 ? formatPercent(column.marginPct) : "—"} />
           <Tile label="Transactions" value={(column?.txns ?? 0).toLocaleString()} />
           <Tile label="Items sold" value={totals.itemsQty.toLocaleString()} />
           <Tile label="Tips" value={formatMoney(totals.salesTipsCents)} />
@@ -119,7 +119,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               )}
               <PnlLine
                 label="Profit"
-                value={`${formatMoney(column.profitCents, { signed: true })} (${formatPercent(column.marginPct)})`}
+                value={column.netSalesCents > 0 ? `${formatMoney(column.profitCents, { signed: true })} (${formatPercent(column.marginPct)})` : formatMoney(column.profitCents, { signed: true })}
                 strong
               />
               <PnlLine label="Tips (staff, not in profit)" value={formatMoney(column.tipsCents)} muted />
@@ -570,9 +570,9 @@ function Tile({
 }) {
   const toneCls = tone === "danger" ? "text-destructive" : tone === "success" ? "text-success" : "";
   return (
-    <div className="bento min-w-0 p-3.5">
+    <div className="bento min-w-0 p-4">
       <div className="text-2xs uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={`display-num mt-1.5 truncate text-[22px] font-medium ${toneCls}`}>{value}</div>
+      <div className={`display-num mt-2 truncate text-[22px] font-medium ${toneCls}`}>{value}</div>
     </div>
   );
 }

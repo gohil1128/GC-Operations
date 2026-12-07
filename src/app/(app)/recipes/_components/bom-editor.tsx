@@ -17,11 +17,12 @@ type Item = { ingredientId: string; name: string; stockUnit: string; unit: strin
 type Catalog = { id: string; name: string; unit: string; avgCostCents: number }[];
 
 // Cost a line by converting the recipe qty into the ingredient's stock unit.
-// Falls back to a raw 1:1 multiply when the units aren't compatible.
+// A line whose units do not convert is not priced (it used to multiply the raw
+// number, so "250 ml" of a $6 bag cost $1,500); the editor flags it.
 function lineCostCents(it: Item): { cents: number; converted: boolean } {
   const conv = convertUnits(it.qty, it.unit, it.stockUnit);
   if (conv !== null) return { cents: Math.round(conv * it.avgCostCents), converted: true };
-  return { cents: Math.round(it.qty * it.avgCostCents), converted: false };
+  return { cents: 0, converted: false };
 }
 
 export function BomEditor({ recipeId, initial, catalog }: { recipeId: string; initial: Item[]; catalog: Catalog }) {
@@ -117,7 +118,7 @@ export function BomEditor({ recipeId, initial, catalog }: { recipeId: string; in
 
       {anyIncompatible && (
         <div className="flex items-start gap-2 rounded-md border border-warning/25 bg-warning-muted p-2 text-xs text-warning-foreground">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-warning" />
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-1 text-warning" />
           <span>
             Some lines use a unit that can&apos;t be converted to the ingredient&apos;s stock unit
             (e.g. volume vs weight). Those are costed 1:1 — pick a matching unit, or add a

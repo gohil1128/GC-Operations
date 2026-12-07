@@ -4,6 +4,7 @@ import { AttachmentViewer, AttachmentMark } from "@/components/attachment-viewer
 import Link from "next/link";
 import { AlertTriangle, FileText, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { requireCapability } from "@/lib/scope";
+import { shareOf } from "@/lib/split";
 import { getActiveEvent, listAllEvents } from "@/modules/events/queries";
 import { listInvoices, listSuppliersForInvoice } from "@/modules/invoices/queries";
 import { PageHeader } from "@/components/page-header";
@@ -87,9 +88,18 @@ export default async function InvoicesPage({
     }
   });
 
-  const totalSpend = sorted.reduce((a, i) => a + i.totalCents, 0);
+  /*
+    Filtered to one event, a shared ("all events") invoice counts at that
+    event's share — the same figure the event's P&L uses — not at full value,
+    which made the list total disagree with the statement.
+  */
+  const ordered = [...events].sort((x, y) => x.startDate.getTime() - y.startDate.getTime() || (x.id < y.id ? -1 : 1));
+  const shareIdx = eventIdFilter ? ordered.findIndex((e) => e.id === eventIdFilter) : -1;
+  const counted = (i: (typeof sorted)[number]) =>
+    shareIdx >= 0 && i.appliesToAllEvents ? shareOf(i.totalCents, ordered.length, shareIdx) : i.totalCents;
+  const totalSpend = sorted.reduce((a, i) => a + counted(i), 0);
   const openInvoices = sorted.filter((i) => !i.closedAt);
-  const openTotal = openInvoices.reduce((a, i) => a + i.totalCents, 0);
+  const openTotal = openInvoices.reduce((a, i) => a + counted(i), 0);
   const untaggedCount = allInvoices.filter((i) => !i.event && !i.appliesToAllEvents).length;
   /*
     Bills that came to less than the goods on them. Almost always a rebate in
@@ -208,7 +218,7 @@ export default async function InvoicesPage({
             label="Dismiss this notice"
             className="items-start gap-3 rounded-[18px] border border-warning-border bg-warning-muted px-4 py-3 text-xs text-warning-ink"
           >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+            <AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-warning" aria-hidden />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="font-semibold">
                 {belowSubtotal.length} invoice{belowSubtotal.length === 1 ? "" : "s"} total less
@@ -292,7 +302,7 @@ export default async function InvoicesPage({
                     {i.appliesToAllEvents ? (
                       <Badge variant="brand">All events</Badge>
                     ) : i.event ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs">
+                      <span className="inline-flex items-center gap-2 text-xs">
                         <EventMark name={i.event.name} size="xs" />
                         {i.event.name}
                       </span>
@@ -309,7 +319,7 @@ export default async function InvoicesPage({
                   <TableCell className="text-right num">{formatMoney(i.subtotalCents)}</TableCell>
                   <TableCell className="text-right num font-medium">
                     {isBelowSubtotal(i) ? (
-                      <span className="inline-flex items-center gap-1.5 text-warning" title="Total is under the amount before tax — check the rebate">
+                      <span className="inline-flex items-center gap-2 text-warning" title="Total is under the amount before tax — check the rebate">
                         <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
                         <span className="sr-only">Under the amount before tax — </span>
                         {formatMoney(i.totalCents)}
@@ -320,7 +330,7 @@ export default async function InvoicesPage({
                   </TableCell>
                   <TableCell>
                     {i.closedAt ? (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <Badge variant="success">Closed</Badge>
                         <ReopenInvoiceButton id={i.id} />
                       </div>
@@ -338,7 +348,7 @@ export default async function InvoicesPage({
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-brand hover:bg-brand/10 transition-colors"
                       >
                         <AttachmentMark className="h-[18px] w-[18px]" />
-                        {i.fileCount > 1 && <span className="num ml-0.5 text-[10px] font-semibold">{i.fileCount}</span>}
+                        {i.fileCount > 1 && <span className="num ml-1 text-[10px] font-semibold">{i.fileCount}</span>}
                       </AttachmentViewer>
                     ) : (
                       <span className="text-2xs text-muted-foreground/50">—</span>
@@ -387,7 +397,7 @@ export default async function InvoicesPage({
               )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold leading-tight">{i.supplier.name}</span>
-                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                <span className="mt-1 block truncate text-xs text-muted-foreground">
                   {fmtDate(i.invoiceDate)}
                   {i.appliesToAllEvents ? " · All events" : i.event ? ` · ${i.event.name}` : " · No event"}
                   {i.category ? ` · ${i.category}` : ""}

@@ -55,39 +55,39 @@ export function NewIngredientButton() {
           className="grid gap-3"
         >
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="name">Name</Label>
               <Input id="name" name="name" required />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="category">Category</Label>
               <CategorySelect id="category" name="category" options={INGREDIENT_CATEGORIES} />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="sku">SKU</Label>
               <Input id="sku" name="sku" />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="unit">Stock unit</Label>
               <UnitSelect id="unit" name="unit" defaultValue="g" />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="lastCostDollars">Last cost ($/unit)</Label>
               <Input id="lastCostDollars" name="lastCostDollars" type="number" step="0.01" min="0" required />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="parLevel">Par level</Label>
               <Input id="parLevel" name="parLevel" type="number" step="0.01" min="0" defaultValue={0} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="reorderPoint">Reorder point</Label>
               <Input id="reorderPoint" name="reorderPoint" type="number" step="0.01" min="0" defaultValue={0} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="reorderQty">Reorder qty</Label>
               <Input id="reorderQty" name="reorderQty" type="number" step="0.01" min="0" defaultValue={0} />
             </div>

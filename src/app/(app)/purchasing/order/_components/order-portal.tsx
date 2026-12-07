@@ -115,18 +115,18 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
             className="h-11 w-full rounded-full border-0 bg-muted/60 pl-10 pr-4 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
-        <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4" data-no-swipe>
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" data-no-swipe>
           {[["all", "All"], ...suppliers.map((s) => [s, s])].map(([k, label]) => (
             <button
               key={k} type="button" onClick={() => setSupplier(k)}
-              className={cn("h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs font-medium", supplier === k ? "bg-foreground text-background" : "bg-muted/60 text-muted-foreground")}
+              className={cn("h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-medium", supplier === k ? "bg-foreground text-background" : "bg-muted/60 text-muted-foreground")}
             >
               {label}
             </button>
           ))}
           <button
             type="button" onClick={() => setOnlyChosen((v) => !v)} aria-pressed={onlyChosen}
-            className={cn("h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs font-medium", onlyChosen ? "bg-brand-muted text-brand-ink" : "bg-muted/60 text-muted-foreground")}
+            className={cn("h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-medium", onlyChosen ? "bg-brand-muted text-brand-ink" : "bg-muted/60 text-muted-foreground")}
           >
             In order · {chosen.length}
           </button>
@@ -143,10 +143,10 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
               const n = qty[i.ingredientId] ?? 0;
               const low = i.parLevel > 0 && i.onHand < i.parLevel;
               return (
-                <li key={i.ingredientId} className="flex items-center gap-3 py-3.5">
+                <li key={i.ingredientId} className="flex items-center gap-3 py-4">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-medium leading-snug">{i.name}</div>
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <div className="mt-1 truncate text-xs text-muted-foreground">
                       {formatMoney(i.lastUnitCostCents)}/{i.unit} · last {qtyFmt(i.lastQty)} on {fmtBusinessDate(i.lastBoughtAt, "MMM d")}
                       {low && <span className="text-warning-ink"> · low</span>}
                     </div>
@@ -194,7 +194,7 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
 
       {/* The order bar sits just above the dock while anything is in the order. */}
       {chosen.length > 0 && (
-        <div className="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] z-40 mx-auto flex max-w-xl items-center gap-2 rounded-full bg-foreground p-1.5 pl-5 text-background shadow-lg lg:bottom-6">
+        <div className="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] z-40 mx-auto flex max-w-xl items-center gap-2 rounded-full bg-foreground p-2 pl-5 text-background shadow-depth-3 lg:bottom-6">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{chosen.length} item{chosen.length === 1 ? "" : "s"}</div>
             <div className="truncate text-2xs opacity-70">about {formatMoney(estimate)} at last prices</div>
@@ -207,7 +207,7 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
           </button>
           <button
             type="button" onClick={share}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-highlight px-4 text-sm font-semibold text-highlight-foreground"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-highlight px-4 text-sm font-semibold text-highlight-foreground"
           >
             <Share className="h-4 w-4" /> Share order
           </button>

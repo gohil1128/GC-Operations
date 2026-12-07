@@ -344,7 +344,7 @@ export function MobileTabBar({ role }: { role: Role }) {
       */}
       <div
         className={cn(
-          "more-sheet fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border-t border-border-soft bg-card px-5 pt-2.5 lg:hidden",
+          "more-sheet fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border-t border-border-soft bg-card px-5 pt-3 lg:hidden",
           "pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]",
           // invisible removes the links from the tab order while still
           // allowing the slide transition; aria-hidden alone left them focusable.
@@ -437,7 +437,7 @@ export function MobileTabBar({ role }: { role: Role }) {
       <nav
         aria-label="Primary"
         ref={dockRef}
-        className="dock-glass fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-40 mx-auto max-w-md rounded-[26px] px-1.5 py-1.5 lg:hidden"
+        className="dock-glass fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-40 mx-auto max-w-md rounded-[26px] px-2 py-2 lg:hidden"
       >
         <div className="grid auto-cols-fr grid-flow-col">
           {tabs.map((t) => (

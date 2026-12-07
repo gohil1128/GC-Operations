@@ -104,7 +104,7 @@ export function PremixCard({ data, todayIso }: { data: PremixData; todayIso: str
               type="button"
               aria-label={`Event: ${eventLabel}. Change event`}
               className={cn(
-                "lg-press inline-flex h-9 max-w-[52%] items-center gap-1.5 rounded-full border px-3 text-xs font-medium",
+                "lg-press inline-flex h-9 max-w-[52%] items-center gap-2 rounded-full border px-3 text-xs font-medium",
                 eventId !== "all" ? "border-transparent bg-brand-muted text-brand-ink" : "border-transparent bg-muted/60 hover:bg-muted",
               )}
             >
@@ -137,7 +137,7 @@ export function PremixCard({ data, todayIso }: { data: PremixData; todayIso: str
               type="button"
               aria-label={`Date sold: ${dateLabel}. Change dates`}
               className={cn(
-                "lg-press inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium",
+                "lg-press inline-flex h-9 min-w-0 items-center gap-2 rounded-full border px-3 text-xs font-medium",
                 dateKey !== "all" ? "border-transparent bg-brand-muted text-brand-ink" : "border-transparent bg-muted/60 hover:bg-muted",
               )}
             >
@@ -210,12 +210,12 @@ export function PremixCard({ data, todayIso }: { data: PremixData; todayIso: str
               </div>
             </div>
           </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             {summary.marginPct !== null && <>{formatPercent(summary.marginPct)} margin · </>}
             {formatMoney(summary.unitCostCents)} a bag to make · {formatMoney(summary.costCents)} total cost
           </p>
 
-          <ul className="mt-4 space-y-2.5">
+          <ul className="mt-4 space-y-3">
             {top.map((f) => (
               <li key={f.name}>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -225,7 +225,7 @@ export function PremixCard({ data, todayIso }: { data: PremixData; todayIso: str
                   </span>
                 </div>
                 <div aria-hidden className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-highlight" style={{ width: `${Math.max(3, (f.netSalesCents / max) * 100)}%` }} />
+                  <div className="h-full rounded-full bg-foreground/60" style={{ width: `${Math.max(3, (f.netSalesCents / max) * 100)}%` }} />
                 </div>
               </li>
             ))}
@@ -253,11 +253,11 @@ export function PremixCard({ data, todayIso }: { data: PremixData; todayIso: str
                     <button
                       type="button"
                       onClick={() => { setDateKey("custom"); setFrom(d.date); setTo(d.date); setShowDays(false); }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-muted"
+                      className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-muted"
                       aria-label={`Show only ${fmtBusinessDate(d.date, "EEEE MMM d")}`}
                     >
                       <span className="w-20 shrink-0 text-sm">{fmtBusinessDate(d.date, "EEE MMM d")}</span>
-                      <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
                         {names.slice(0, 2).map((n) => <EventMark key={n} name={n} />)}
                         <span className="min-w-0 truncate">{names.length ? names.join(", ") : "No event"}</span>
                       </span>

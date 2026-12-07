@@ -119,7 +119,15 @@
     --foreground: var(--ink-950);      /* 17.4:1 on card */
     --card: 35 45% 97%;
     --card-foreground: var(--ink-950);
-    --popover: 35 45% 97%;
+    /* Surface elevation (docs/DESIGN-RULES.md §4): background → card →
+       elevated → overlay, each lighter than the one below. */
+    --elevated: 36 50% 98.6%;
+    --overlay: 36 60% 99.6%;
+    --popover: 36 50% 98.6%;
+    /* Three-layer depth (§3): ambient + contact + edge highlight. */
+    --depth-shadow: 17 46% 16%;
+    --depth-edge: 0 0% 100%;
+    --depth-edge-a: 0.7;
     --popover-foreground: var(--ink-950);
 
     /* Espresso — dark cards, active nav pill, primary buttons */
@@ -139,12 +147,12 @@
     --accent-foreground: var(--ink-600);
 
     /* Status — foreground on its own tinted background */
-    --destructive: 8 66% 40%;          /* #A33030 ← v3 danger */
+    --destructive: 0 74% 40%;          /* a true red: 6.5:1 on the card, so a loss reads as a loss */
     --destructive-foreground: 0 0% 100%;
-    --destructive-muted: 8 100% 94%;    /* #FBE3E3 ← v3 */
-    --success: 44 85% 24%;             /* lime family, dark olive: 6.3:1 on success-muted */
+    --destructive-muted: 0 86% 95%;
+    --success: 142 72% 26%;            /* a true green: 5.7:1 on the card, so a gain reads as a gain */
     --success-foreground: 0 0% 100%;
-    --success-muted: 44 90% 91%;       /* pale lime tint */
+    --success-muted: 140 55% 92%;
     --warning: 22 80% 30%;             /* #9A5A10 ← v3 pill text */
     --warning-foreground: 0 0% 100%;
     --warning-muted: 29 90% 90%;
@@ -264,7 +272,12 @@
     --board-red: 8 100% 84%;
     --card: 17 36% 11%;
     --card-foreground: 35 39% 92%;
-    --popover: 17 32% 15%;
+    --elevated: 17 30% 14.5%;
+    --overlay: 17 28% 18%;
+    --popover: 17 30% 14.5%;
+    --depth-shadow: 19 60% 2%;
+    --depth-edge: 35 40% 92%;
+    --depth-edge-a: 0.07;
     --popover-foreground: 35 39% 92%;
     --primary: 35 39% 92%;
     --primary-foreground: 17 46% 16%;
@@ -277,12 +290,12 @@
     --muted-foreground: 30 18% 68%;
     --accent: 17 26% 19%;
     --accent-foreground: 35 39% 92%;
-    --destructive: 8 100% 72%;
+    --destructive: 0 90% 70%;
     --destructive-foreground: 21 40% 12%;
-    --destructive-muted: 8 40% 17%;
-    --success: 44 91% 58%;             /* lime: 8.6:1 on success-muted */
+    --destructive-muted: 0 40% 17%;
+    --success: 142 65% 60%;            /* green: 9.8:1 on the card */
     --success-foreground: 0 0% 100%;
-    --success-muted: 44 40% 14%;
+    --success-muted: 142 30% 14%;
     --warning: 29 90% 74%;
     --warning-foreground: 21 40% 12%;
     --warning-muted: 29 35% 14%;
@@ -544,6 +557,7 @@
     background-color: hsl(var(--card));
     border: 1px solid hsl(var(--border-soft));
     border-radius: var(--lg-r-lg);
+    box-shadow: var(--depth-1);
   }
   /* The one dark panel per screen that carries contrast. Translucent for the
      same reason, so the photograph is faintly present through it too. */
@@ -2358,7 +2372,7 @@
   outside #main.
 */
 @media (max-width: 639px) {
-  #main :is(.bento, [class*="rounded-bento"], [class*="rounded-3xl"][class*="bg-card"], [class*="rounded-[28px]"][class*="bg-card"]):not(:is(.bento, [class*="rounded-bento"], [class*="rounded-3xl"][class*="bg-card"], [class*="rounded-[28px]"][class*="bg-card"]) *):not(:is([class*="grid-cols-2"], [class*="grid-cols-3"], [class*="grid-cols-4"]) > *) {
+  #main :is(.bento, [class*="rounded-bento"], [class*="rounded-3xl"][class*="bg-card"], [class*="rounded-[28px]"][class*="bg-card"]):not(:is(.bento, [class*="rounded-bento"], [class*="rounded-3xl"][class*="bg-card"], [class*="rounded-[28px]"][class*="bg-card"]) *):not(:is([class*="grid-cols-2"], [class*="grid-cols-3"], [class*="grid-cols-4"]) *) {
     margin-inline: -1rem;
     border-radius: 0;
     border-width: 0;
@@ -2366,4 +2380,33 @@
   }
   /* Section titles lead: bigger and bolder, like a feed's shelf headings. */
   #main h2 { font-weight: 700; letter-spacing: -0.02em; }
+}
+
+
+/*
+  Three-layer depth (docs/DESIGN-RULES.md §3). Every raised surface gets all
+  three together: an ambient shadow (wide and soft), a contact shadow (tight,
+  right under the edge) and an edge highlight (a 1px line of light along the
+  top). One shadow alone reads as a smudge; the three read as an object.
+*/
+:root {
+  --depth-1:
+    0 6px 18px -10px hsl(var(--depth-shadow) / 0.16),
+    0 1px 2px hsl(var(--depth-shadow) / 0.10),
+    inset 0 1px 0 hsl(var(--depth-edge) / var(--depth-edge-a));
+  --depth-2:
+    0 14px 32px -12px hsl(var(--depth-shadow) / 0.24),
+    0 2px 4px hsl(var(--depth-shadow) / 0.12),
+    inset 0 1px 0 hsl(var(--depth-edge) / var(--depth-edge-a));
+  --depth-3:
+    0 28px 60px -20px hsl(var(--depth-shadow) / 0.34),
+    0 4px 10px -2px hsl(var(--depth-shadow) / 0.16),
+    inset 0 1px 0 hsl(var(--depth-edge) / var(--depth-edge-a));
+}
+
+/* Tiles that sit on the page (stat strips, event tiles, filters) are raised
+   surfaces too: depth layer 1. Full-width phone sections stay flat (the
+   edge-to-edge rule above is more specific and clears the shadow). */
+#main :is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="bg-card"] {
+  box-shadow: var(--depth-1);
 }

@@ -30,11 +30,11 @@ export function WasteForm({ ingredientId }: { ingredientId: string }) {
       }}
       className="grid gap-3"
     >
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="qty">Quantity wasted</Label>
         <Input id="qty" name="qty" type="number" step="0.01" min="0.01" required />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="note">Note (optional)</Label>
         <Textarea id="note" name="note" rows={2} placeholder="Spoiled, broken, comp..." />
       </div>

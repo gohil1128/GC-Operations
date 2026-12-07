@@ -214,3 +214,42 @@ export function dayStartInstant(timeZone: string, now = new Date()): Date {
   const n = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
   return new Date(now.getTime() - ((n("hour") * 60 + n("minute")) * 60 + n("second")) * 1000);
 }
+
+/*
+  The instant a wall-clock time happens in a named timezone: "2026-11-14T17:00"
+  in Toronto is 22:00 UTC. DST-safe the same way the Square day boundaries are:
+  the offset is read at the guess, then again at the answer.
+*/
+function zoneOffsetMs(at: Date, timeZone: string): number {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    }).formatToParts(at).map((x) => [x.type, x.value]),
+  );
+  const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return wall - Math.floor(at.getTime() / 1000) * 1000;
+}
+
+export function instantFromWallTime(local: string, timeZone: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local.trim());
+  if (!m) return new Date(local);
+  const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  let t = wall - zoneOffsetMs(new Date(wall), timeZone);
+  t = wall - zoneOffsetMs(new Date(t), timeZone);
+  return new Date(t);
+}
+
+/*
+  The instants an event's business days cover where the business is: from the
+  start of its first day to the end of its last, local time. Shifts are real
+  instants, so an evening shift at a Toronto market is in the event even
+  though it runs past midnight UTC.
+*/
+export function businessDaysWindow(first: Date, last: Date, timeZone: string): { start: Date; end: Date } {
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const next = new Date(last.getTime() + 86_400_000);
+  return {
+    start: instantFromWallTime(`${iso(first)}T00:00`, timeZone),
+    end: new Date(instantFromWallTime(`${iso(next)}T00:00`, timeZone).getTime() - 1),
+  };
+}

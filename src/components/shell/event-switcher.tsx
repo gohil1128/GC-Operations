@@ -77,7 +77,7 @@ export function EventSwitcher({ events, activeEventId }: { events: Ev[]; activeE
                 <EventMark name={e.name} size="xs" />
                 <span className="truncate">{e.name}</span>
               </span>
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2">
                 <span className="text-2xs text-muted-foreground">{start === end ? start : `${start} → ${end}`}</span>
                 {e.id === activeEventId && <Check className="h-3.5 w-3.5" />}
               </span>

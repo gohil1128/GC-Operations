@@ -73,18 +73,18 @@ export function MobileRow({
       </div>
 
       {(subtitle || badges) && (
-        <div className="mt-0.5 flex items-center justify-between gap-3">
+        <div className="mt-1 flex items-center justify-between gap-3">
           <div className="min-w-0 truncate text-xs text-muted-foreground">{subtitle}</div>
           {badges && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 [&>*]:px-2 [&>*]:py-0 [&>*]:text-[10.5px]">{badges}</div>}
         </div>
       )}
 
-      {children && <dl className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">{children}</dl>}
+      {children && <dl className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">{children}</dl>}
     </>
   );
 
   const cls = cn("touch-target block px-1 py-3 text-left", href && !actions && "rounded-xl active:bg-muted/60", className);
-  const foot = actions && <div className="mt-1 flex items-center justify-end gap-1 [&_button]:h-8 [&_button]:gap-1 [&_button]:bg-transparent [&_button]:px-2.5 [&_button]:text-xs [&_button]:shadow-none [&_svg]:h-3.5 [&_svg]:w-3.5">{actions}</div>;
+  const foot = actions && <div className="mt-1 flex items-center justify-end gap-1 [&_button]:h-8 [&_button]:gap-1 [&_button]:bg-transparent [&_button]:px-3 [&_button]:text-xs [&_button]:shadow-none [&_svg]:h-3.5 [&_svg]:w-3.5">{actions}</div>;
   if (href && !actions) return <Link href={href} className={cls}>{body}</Link>;
   // Actions are buttons, which cannot live inside a link, so the link is the body alone.
   if (href) return <div className={cls}><Link href={href} className="block">{body}</Link>{foot}</div>;
@@ -144,7 +144,7 @@ export function EmptyState({
       )}
       <div className="text-sm font-semibold">{title}</div>
       {description && (
-        <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-muted-foreground">{description}</p>
+        <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">{description}</p>
       )}
       {action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>

@@ -1,4 +1,5 @@
 "use server";
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -6,7 +7,7 @@ import { getScope } from "@/lib/scope";
 import { writeAudit } from "@/lib/audit";
 import { toCents } from "@/lib/money";
 import { validateImageDataUrl } from "./attachments";
-import { newAvgCostCents } from "@/modules/inventory/costing";
+import { avgCostAfterReversal, newAvgCostCents } from "@/modules/inventory/costing";
 import { createInvoiceSchema, updateInvoiceTotalsSchema, addInvoiceItemSchema } from "./schemas";
 import { impossibleInvoiceReason } from "./checks";
 import { requireCan } from "@/lib/auth";
@@ -268,6 +269,44 @@ export async function addInvoiceItemAction(invoiceId: string, payload: unknown) 
   revalidatePath("/inventory");
 }
 
+/*
+  Take back what one invoice line put on the shelf, and only that.
+
+  A line only added stock if it was received through this invoice (a PURCHASE
+  movement against it). Lines copied in from a purchase order were received
+  through the PO, so deleting such an invoice used to subtract stock that it
+  never added. The amount taken back is what this invoice actually received
+  for the ingredient, net of earlier reversals, and the weighted average is
+  backed out with it.
+*/
+async function reverseReceipt(
+  tx: Prisma.TransactionClient,
+  args: { locationId: string; invoiceId: string; item: { ingredientId: string; qty: number; unit: string; unitCostCents: number }; sourceType: string; note: string },
+) {
+  const { locationId, invoiceId, item } = args;
+  const moves = await tx.inventoryMovement.findMany({
+    where: { locationId, sourceId: invoiceId, ingredientId: item.ingredientId, sourceType: { in: ["INVOICE", "INVOICE_REVERSAL", "INVOICE_DELETE"] } },
+    select: { qty: true },
+  });
+  const received = moves.reduce((a, m) => a + m.qty, 0);
+  const qty = Math.min(item.qty, Math.max(0, received));
+  if (qty <= 0) return;
+  const ing = await tx.ingredient.findUniqueOrThrow({ where: { id: item.ingredientId }, select: { onHand: true, avgCostCents: true } });
+  await tx.inventoryMovement.create({
+    data: {
+      locationId, ingredientId: item.ingredientId, type: "ADJUSTMENT", qty: -qty, unit: item.unit,
+      unitCostCents: item.unitCostCents, sourceType: args.sourceType, sourceId: invoiceId, note: args.note,
+    },
+  });
+  await tx.ingredient.update({
+    where: { id: item.ingredientId },
+    data: {
+      onHand: { decrement: qty },
+      avgCostCents: avgCostAfterReversal({ currentOnHand: ing.onHand, currentAvgCostCents: ing.avgCostCents, removedQty: qty, removedUnitCostCents: item.unitCostCents }),
+    },
+  });
+}
+
 export async function removeInvoiceItemAction(invoiceId: string, itemId: string) {
   await requireCan("purchasing");
   const scope = await getScope();
@@ -279,23 +318,9 @@ export async function removeInvoiceItemAction(invoiceId: string, itemId: string)
   if (!item) throw new Error("Item not found");
 
   await prisma.$transaction(async (tx) => {
-    // Reverse the receipt: subtract from on-hand and write a reversal movement
-    await tx.inventoryMovement.create({
-      data: {
-        locationId: scope.locationId,
-        ingredientId: item.ingredientId,
-        type: "ADJUSTMENT",
-        qty: -item.qty,
-        unit: item.unit,
-        unitCostCents: item.unitCostCents,
-        sourceType: "INVOICE_REVERSAL",
-        sourceId: invoiceId,
-        note: `Reversal of invoice item ${itemId.slice(-6)}`,
-      },
-    });
-    await tx.ingredient.update({
-      where: { id: item.ingredientId },
-      data: { onHand: { decrement: item.qty } },
+    await reverseReceipt(tx, {
+      locationId: scope.locationId, invoiceId, item,
+      sourceType: "INVOICE_REVERSAL", note: `Reversal of invoice item ${itemId.slice(-6)}`,
     });
     await tx.invoiceItem.delete({ where: { id: itemId } });
     await recomputeInvoiceTotals(tx, invoiceId);
@@ -400,22 +425,9 @@ export async function deleteInvoiceAction(id: string) {
   await prisma.$transaction(async (tx) => {
     // Reverse all on-hand impacts from this invoice's items
     for (const item of inv.items) {
-      await tx.inventoryMovement.create({
-        data: {
-          locationId: scope.locationId,
-          ingredientId: item.ingredientId,
-          type: "ADJUSTMENT",
-          qty: -item.qty,
-          unit: item.unit,
-          unitCostCents: item.unitCostCents,
-          sourceType: "INVOICE_DELETE",
-          sourceId: id,
-          note: `Reversal: invoice ${inv.invoiceNumber} deleted`,
-        },
-      });
-      await tx.ingredient.update({
-        where: { id: item.ingredientId },
-        data: { onHand: { decrement: item.qty } },
+      await reverseReceipt(tx, {
+        locationId: scope.locationId, invoiceId: id, item,
+        sourceType: "INVOICE_DELETE", note: `Reversal: invoice ${inv.invoiceNumber} deleted`,
       });
     }
     // InvoiceItem cascades on Invoice delete

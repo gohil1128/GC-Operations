@@ -102,14 +102,14 @@ function Ticket({ event }: { event: BoardEvent }) {
   return (
     <Link
       href={`/events/${event.id}`}
-      className="lg-press flex items-center gap-3 px-3.5 py-3 transition-colors hover:bg-board-ink/5"
+      className="lg-press flex items-center gap-3 px-4 py-3 transition-colors hover:bg-board-ink/5"
     >
       <EventMark name={event.name} size="md" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-medium leading-tight text-board-ink" title={event.name}>
           {event.name}
         </span>
-        <span className="mt-0.5 block truncate text-xs text-board-dim">
+        <span className="mt-1 block truncate text-xs text-board-dim">
           {fmtDate(event.startDate, "MMM d")}
           {event.endDate.getTime() !== event.startDate.getTime() && <> – {fmtDate(event.endDate, "MMM d")}</>}
           {!traded && event.ownSpendCents > 0 && <> · {formatMoney(event.ownSpendCents)} spent</>}
@@ -120,7 +120,7 @@ function Ticket({ event }: { event: BoardEvent }) {
         {traded ? (
           <>
             <span className={cn("num block text-[15px] font-semibold", tone)}>{formatMoney(profit, { signed: true })}</span>
-            <span className="num block text-[11px] text-board-dim">{formatPercent(column?.marginPct ?? 0)}</span>
+            <span className="num block text-[11px] text-board-dim">{column && column.netSalesCents > 0 ? formatPercent(column.marginPct) : "—"}</span>
           </>
         ) : (
           <span className={cn("block text-xs font-medium", tone)}>{STATUS_LABELS[status]}</span>

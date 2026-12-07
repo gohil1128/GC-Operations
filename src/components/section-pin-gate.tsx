@@ -77,7 +77,7 @@ export function SectionPinGate({ title, blurb }: { title: string; blurb: string 
         </CardHeader>
         <CardContent>
           <form onSubmit={submit} className="grid gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="section-pin">PIN</Label>
               <Input
                 id="section-pin"
