@@ -231,7 +231,7 @@ export default async function DashboardPage({
           <h1 className="font-display text-[24px] font-bold tracking-[-0.025em] sm:text-[26px] sm:font-semibold">
             Good {partOfDay}, {firstName}
           </h1>
-          <p className="mt-[3px] hidden text-[13px] text-muted-foreground sm:block">
+          <p className="mt-1 hidden text-[13px] text-muted-foreground sm:block">
             Here&apos;s where things stand · {range.subLabel}
           </p>
         </div>
@@ -259,7 +259,7 @@ export default async function DashboardPage({
         <Dismissible
           id={`cash-close:${uncounted.latest ? uncounted.latest.toISOString().slice(0, 10) : "x"}:${uncounted.count}`}
           label="Dismiss this notice"
-          className="gap-3 rounded-[14px] border border-warning-border bg-warning-muted px-3.5 py-[11px] text-[12.5px] text-warning-ink"
+          className="gap-3 rounded-[14px] border border-warning-border bg-warning-muted px-4 py-3 text-[12.5px] text-warning-ink"
         >
           <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-amber text-amber-foreground">
             <AlertTriangle className="h-3 w-3" aria-hidden />
@@ -306,7 +306,7 @@ export default async function DashboardPage({
           canLogInvoice={can(scope.role, "purchasing")}
         />
         {show("kpis") && (
-          <KpiStrip items={kpis.slice(1)} className="mt-0 grid-cols-3 gap-2.5 sm:gap-3 lg:grid-cols-1" />
+          <KpiStrip items={kpis.slice(1)} className="mt-0 grid-cols-3 gap-3 sm:gap-3 lg:grid-cols-1" />
         )}
       </div>
 
@@ -329,7 +329,7 @@ export default async function DashboardPage({
         {show("pnl") && (
         <section className="min-w-0">
           <header className="flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-1.5 font-display text-xl font-semibold">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
               Profit &amp; loss
               {/* The tiny lock: add a personal PIN here, or re-lock. Not shown while locked. */}
               {!pnlLocked && <PnlLock userId={scope.userId} />}
@@ -347,7 +347,7 @@ export default async function DashboardPage({
               </a>
             )}
           </header>
-          <div className="mt-3.5">
+          <div className="mt-4">
             {pnlLocked ? (
               <div className="panel flex flex-col items-center gap-3 p-8 text-center">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-muted">
@@ -381,7 +381,7 @@ export default async function DashboardPage({
           {show("invoicesDue") && <InvoicesDueCard invoices={dueInvoices} now={now} />}
           {show("upcomingEvents") && <UpcomingEventsCard events={upcoming} />}
         {show("itemMix") && (
-        <div className="panel min-w-0 p-[18px]">
+        <div className="panel min-w-0 p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold">Item mix</h2>
             {/* Points at /sales, which is the item-level page. Its label already

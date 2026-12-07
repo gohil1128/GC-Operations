@@ -20,7 +20,7 @@ export function StatTile({
   return (
     <div
       className={cn(
-        "flex flex-col items-start gap-1 rounded-bento border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-4",
+        "flex flex-col items-start gap-1 rounded-bento border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-4",
         variant === "dark" && "border-highlight bg-highlight text-highlight-foreground",
         variant === "amber" && "border-warning/25 bg-warning-muted text-warning",
         variant === "default" && "border-border bg-card",
@@ -38,7 +38,7 @@ export function StatTile({
           className={cn(
             // Olive ink from the tile, never amber: amber on the lime ground
             // measured about 1.6:1 and the date was close to invisible.
-            "display-num mt-0.5 truncate text-[20px] font-medium sm:text-[28px]",
+            "display-num mt-1 truncate text-[20px] font-medium sm:text-[28px]",
           )}
         >
           {value}
@@ -56,5 +56,5 @@ export function StatTile({
 }
 
 export function StatTileRow({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4", className)}>{children}</div>;
+  return <div className={cn("grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4", className)}>{children}</div>;
 }

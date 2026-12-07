@@ -113,9 +113,9 @@ export function Sidebar({
        a lifted card, the reference's dark tile. */
     <nav
       aria-label="Sections"
-      className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted px-4 pb-[18px] pt-[22px] lg:flex dark:bg-background"
+      className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted px-4 pb-5 pt-6 lg:flex dark:bg-background"
     >
-      <Link href="/dashboard" className="mb-[18px] flex w-fit items-center gap-2.5 px-2" aria-label={`${APP_NAME} — Overview`}>
+      <Link href="/dashboard" className="mb-5 flex w-fit items-center gap-3 px-2" aria-label={`${APP_NAME} — Overview`}>
         <BrandLogo alt={APP_NAME} className="h-[34px] w-auto" />
       </Link>
 
@@ -143,7 +143,7 @@ export function Sidebar({
           */}
           <Link
             href="/settings/integrations"
-            className="lg-press flex items-center gap-[11px] rounded-xl px-3 py-2.5 text-[13.5px] text-secondary-foreground hover:bg-foreground/[0.04]"
+            className="lg-press flex items-center gap-3 rounded-xl px-3 py-3 text-[13.5px] text-secondary-foreground hover:bg-foreground/[0.04]"
           >
             <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md bg-espresso text-[10px] font-bold text-espresso-foreground">
               Sq
@@ -155,7 +155,7 @@ export function Sidebar({
           </Link>
           <Link
             href="/settings/integrations"
-            className="lg-press flex items-center gap-[11px] rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-brand-ink hover:bg-foreground/[0.04]"
+            className="lg-press flex items-center gap-3 rounded-xl px-3 py-3 text-[13.5px] font-medium text-brand-ink hover:bg-foreground/[0.04]"
           >
             <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md border-[1.5px] border-dashed border-brand">
               <Plus className="h-3 w-3" aria-hidden />
@@ -165,7 +165,7 @@ export function Sidebar({
         </>
       )}
 
-      <div className="mt-auto flex flex-col gap-1 pt-[18px]">
+      <div className="mt-auto flex flex-col gap-1 pt-5">
         {showSettings && <NavRow item={SETTINGS} current={current === SETTINGS.href} badge={null} dot={false} />}
         {/* The card IS the menu. v3 draws it as a static block, but sign-out,
             theme and the account links have to live somewhere, and a second
@@ -179,7 +179,7 @@ export function Sidebar({
           trigger={
             <button
               type="button"
-              className="lg-press mt-1.5 flex w-full items-center gap-2.5 rounded-[14px] bg-card p-3 text-left"
+              className="lg-press mt-2 flex w-full items-center gap-3 rounded-[14px] bg-card p-3 text-left"
             >
               <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-brand-strong text-[13px] font-semibold text-brand-foreground">
                 {initial}
@@ -198,7 +198,7 @@ export function Sidebar({
 
 function SectionLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("px-2.5 py-1.5 text-[11px] text-muted-foreground", className)}>{children}</div>
+    <div className={cn("px-3 py-2 text-[11px] text-muted-foreground", className)}>{children}</div>
   );
 }
 
@@ -211,7 +211,7 @@ function NavRow({
       href={item.href}
       aria-current={current ? "page" : undefined}
       className={cn(
-        "lg-press flex items-center gap-[11px] rounded-xl px-3 py-2.5 text-[13.5px]",
+        "lg-press flex items-center gap-3 rounded-xl px-3 py-3 text-[13.5px]",
         current
           ? "bg-card font-semibold text-foreground shadow-[0_1px_2px_hsl(var(--ink-800)/0.08)] dark:shadow-none"
           : "text-secondary-foreground hover:bg-foreground/[0.04]",
@@ -220,13 +220,13 @@ function NavRow({
       <Icon className="h-[17px] w-[17px] shrink-0" aria-hidden />
       <span className="truncate">{item.label}</span>
       {badge !== null && (
-        <span className="ml-auto rounded-full bg-alert-muted px-2 py-0.5 text-[11px] font-semibold text-alert">
+        <span className="ml-auto rounded-full bg-alert-muted px-2 py-1 text-[11px] font-semibold text-alert">
           {badge}
           <span className="sr-only"> open</span>
         </span>
       )}
       {dot && (
-        <span className="ml-auto flex items-center gap-1.5">
+        <span className="ml-auto flex items-center gap-2">
           <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-brand" />
           <span className="sr-only">a drawer has not been counted</span>
         </span>

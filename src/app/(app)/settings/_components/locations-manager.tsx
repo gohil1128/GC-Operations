@@ -35,12 +35,12 @@ export function LocationsManager({
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-sm font-semibold leading-snug break-words">{l.name}</span>
                 {l.id === activeLocationId && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-success-muted px-2 py-0.5 text-2xs font-medium text-success">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success-muted px-2 py-1 text-2xs font-medium text-success">
                     <Check className="h-3 w-3" aria-hidden /> Active
                   </span>
                 )}
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Badge variant="muted" className="text-2xs">{l.kind}</Badge>
                 {l.address && <span className="text-2xs text-muted-foreground break-words">{l.address}</span>}
               </div>
@@ -94,11 +94,11 @@ function NewLocationButton() {
           }}
           className="grid gap-3"
         >
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" name="name" required placeholder="e.g. Main Street Cafe" />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="kind">Type</Label>
             <Select name="kind" defaultValue="STORE">
               <SelectTrigger><SelectValue /></SelectTrigger>
@@ -108,7 +108,7 @@ function NewLocationButton() {
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="address">Address (optional)</Label>
             <Input id="address" name="address" />
           </div>
@@ -150,11 +150,11 @@ function EditLocationButton({ location }: { location: Loc }) {
           }}
           className="grid gap-3"
         >
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor={`name-${location.id}`}>Name</Label>
             <Input id={`name-${location.id}`} name="name" required defaultValue={location.name} />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor={`kind-${location.id}`}>Type</Label>
             <Select name="kind" defaultValue={location.kind}>
               <SelectTrigger><SelectValue /></SelectTrigger>
@@ -164,7 +164,7 @@ function EditLocationButton({ location }: { location: Loc }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor={`address-${location.id}`}>Address</Label>
             <Input id={`address-${location.id}`} name="address" defaultValue={location.address ?? ""} />
           </div>

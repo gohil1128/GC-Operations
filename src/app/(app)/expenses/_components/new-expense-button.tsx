@@ -53,7 +53,7 @@ export function NewExpenseButton({ events }: { events: { id: string; name: strin
         <DialogHeader><DialogTitle>Log an expense</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="ex-category">Category</Label>
               <Select name="category" defaultValue="OTHER">
                 <SelectTrigger id="ex-category"><SelectValue /></SelectTrigger>
@@ -62,17 +62,17 @@ export function NewExpenseButton({ events }: { events: { id: string; name: strin
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="ex-date">Date</Label>
               <Input id="ex-date" name="businessDate" type="date" required defaultValue={today} />
             </div>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="ex-amount">Amount ($)</Label>
             <Input id="ex-amount" name="amountDollars" type="number" step="0.01" min="0.01" required autoFocus />
           </div>
           {events.length > 0 && (
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="ex-event">Event (optional)</Label>
               <Select name="eventId" defaultValue="">
                 <SelectTrigger id="ex-event"><SelectValue placeholder="None" /></SelectTrigger>
@@ -83,7 +83,7 @@ export function NewExpenseButton({ events }: { events: { id: string; name: strin
               </Select>
             </div>
           )}
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="ex-desc">Description (optional)</Label>
             <Textarea id="ex-desc" name="description" rows={2} placeholder="e.g. Instagram ad campaign, monthly rent..." />
           </div>

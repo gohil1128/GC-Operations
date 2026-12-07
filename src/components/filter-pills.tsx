@@ -13,7 +13,7 @@ export function FilterPills({ pills, className }: { pills: FilterPill[]; classNa
           key={p.href + p.label}
           href={p.href}
           className={cn(
-            "rounded-full border px-3.5 py-2 text-[13px] font-medium transition-colors",
+            "rounded-full border px-4 py-2 text-[13px] font-medium transition-colors",
             p.active
               ? "border-highlight bg-highlight text-highlight-foreground"
               : p.tone === "danger"

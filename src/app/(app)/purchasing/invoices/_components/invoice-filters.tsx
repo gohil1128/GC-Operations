@@ -77,7 +77,7 @@ export function InvoiceFilters({
     {/* Two columns on a phone, with Supplier across both; every field the same
         height and top-aligned, so labels line up whatever sits beside them. */}
     <form onSubmit={apply} className={`bento grid-cols-2 items-start gap-x-3 gap-y-3 p-4 [&>div]:min-w-0 md:grid md:grid-cols-5 ${open ? "mt-2 grid" : "hidden"}`}>
-      <div className="col-span-2 grid gap-1.5 md:col-span-1">
+      <div className="col-span-2 grid gap-2 md:col-span-1">
         <Label className="text-xs">Supplier</Label>
         <Select value={supplierId} onValueChange={setSupplierId}>
           <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
@@ -87,7 +87,7 @@ export function InvoiceFilters({
           </SelectContent>
         </Select>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label className="text-xs">Event</Label>
         <Select value={eventId} onValueChange={setEventId}>
           <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
@@ -97,7 +97,7 @@ export function InvoiceFilters({
           </SelectContent>
         </Select>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label className="text-xs">Status</Label>
         <Select value={status} onValueChange={setStatus}>
           <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
@@ -108,12 +108,12 @@ export function InvoiceFilters({
           </SelectContent>
         </Select>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="f-from" className="text-xs">From</Label>
         <Input id="f-from" type="date"
              className="h-10 w-full min-w-0 max-w-full appearance-none px-3 text-[13px] [&::-webkit-date-and-time-value]:text-left [&::-webkit-calendar-picker-indicator]:ml-0" value={from} onChange={(e) => setFrom(e.target.value)} />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="f-to" className="text-xs">To</Label>
         <Input id="f-to" type="date"
              className="h-10 w-full min-w-0 max-w-full appearance-none px-3 text-[13px] [&::-webkit-date-and-time-value]:text-left [&::-webkit-calendar-picker-indicator]:ml-0" value={to} onChange={(e) => setTo(e.target.value)} />

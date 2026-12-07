@@ -50,7 +50,7 @@ export function ResetLinkDialog({
             password — you never see it.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5">
+        <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-2">
           <code className="flex-1 break-all font-mono text-xs">{url}</code>
         </div>
         <DialogFooter>

@@ -51,7 +51,7 @@ export function PageHeader({
         >
           {title}
         </h1>
-        {description && <p className="mt-[3px] hidden text-[13px] text-muted-foreground sm:block">{description}</p>}
+        {description && <p className="mt-1 hidden text-[13px] text-muted-foreground sm:block">{description}</p>}
       </div>
       {actions && (
         /* Navigation and export controls, not content — gone from the printed

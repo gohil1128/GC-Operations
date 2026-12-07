@@ -107,12 +107,12 @@ export async function SquareSyncCard({ businessId, flash }: { businessId: string
 
         {!conn ? (
           <div className="flex flex-col gap-3">
-            <ul className="space-y-1.5 text-sm text-muted-foreground">
-              <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-foreground" aria-hidden />
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li className="flex gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-foreground" aria-hidden />
                 <span>Each sale is filed on the day it happened and tagged to the event running that day, so event profit fills itself in.</span></li>
-              <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-foreground" aria-hidden />
+              <li className="flex gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-foreground" aria-hidden />
                 <span>Days you typed in by hand are <strong className="text-foreground">never overwritten</strong> without you saying so.</span></li>
-              <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-foreground" aria-hidden />
+              <li className="flex gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-foreground" aria-hidden />
                 <span>Starts with the last 30 days. You can bring in up to a year of history after.</span></li>
             </ul>
             <div>

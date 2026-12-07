@@ -131,7 +131,7 @@ export function AttachmentViewer({
       <button
         type="button"
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }}
-        className={cn(children ? "" : "lg-press inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-3.5 text-[13px] font-medium text-foreground hover:bg-muted/70", className)}
+        className={cn(children ? "" : "lg-press inline-flex h-9 items-center gap-2 rounded-full bg-muted px-4 text-[13px] font-medium text-foreground hover:bg-muted/70", className)}
         aria-label={children ? label ?? "View attachment" : undefined}
       >
         {children ?? (<><AttachmentMark className="h-4 w-4" /> {label ?? "View attachment"}</>)}
@@ -184,7 +184,7 @@ export function AttachmentViewer({
             )}
           </div>
           {count > 1 && (
-            <div className="flex justify-center gap-1.5 py-3" aria-hidden>
+            <div className="flex justify-center gap-2 py-3" aria-hidden>
               {files!.map((_, i) => (
                 <span key={i} className={cn("h-1.5 rounded-full transition-all", i === index ? "w-4 bg-white" : "w-1.5 bg-white/40")} />
               ))}

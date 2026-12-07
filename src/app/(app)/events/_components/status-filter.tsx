@@ -22,7 +22,7 @@ export function StatusFilter({ options }: { options: StatusOption[] }) {
         <button
           type="button"
           aria-label={`Showing ${current.label}. Change which events are shown`}
-          className="lg-press flex min-h-11 w-full items-center gap-2.5 rounded-full border border-border bg-card px-4 text-left text-sm hover:bg-muted sm:w-auto sm:min-w-64 lg:hidden"
+          className="lg-press flex min-h-11 w-full items-center gap-3 rounded-full border border-border bg-card px-4 text-left text-sm hover:bg-muted sm:w-auto sm:min-w-64 lg:hidden"
         >
           <ListFilter aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate font-medium">{current.label}</span>
@@ -33,7 +33,7 @@ export function StatusFilter({ options }: { options: StatusOption[] }) {
       <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-64">
         {options.map((o) => (
           <DropdownMenuItem key={o.key} asChild>
-            <Link href={o.href} aria-current={o.active ? "true" : undefined} className={cn("gap-2.5", o.count === 0 && !o.active && "opacity-60")}>
+            <Link href={o.href} aria-current={o.active ? "true" : undefined} className={cn("gap-3", o.count === 0 && !o.active && "opacity-60")}>
               <span className={cn("min-w-0 flex-1 truncate", o.active && "font-semibold")}>{o.label}</span>
               <span className="num shrink-0 text-xs text-muted-foreground">{o.count}</span>
               {o.active ? <Check aria-hidden className="h-3.5 w-3.5 shrink-0 text-brand-ink" /> : <span aria-hidden className="w-3.5 shrink-0" />}

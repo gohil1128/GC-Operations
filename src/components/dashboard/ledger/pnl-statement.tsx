@@ -168,7 +168,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
                   <Link
                     href={`/events/${encodeURIComponent(c.key)}`}
                     title={`Open ${c.name} — sales, items, invoices, labor and cash`}
-                    className="flex items-center justify-end gap-1.5 rounded transition-colors hover:text-foreground"
+                    className="flex items-center justify-end gap-2 rounded transition-colors hover:text-foreground"
                   >
                     <EventMark name={c.name} size="xs" />
                     <span className="truncate">{c.name}</span>
@@ -190,7 +190,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
                 role="row"
                 {...rowProps(line.key)}
                 className={cn(
-                  "ledger-row border-b border-input py-[11px]",
+                  "ledger-row border-b border-input py-3",
                   line.subtotal && "border-t border-espresso",
                 )}
               >
@@ -199,7 +199,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
                   label={line.label}
                   sort={sort}
                   onToggle={toggleSort}
-                  className={line.indent ? "pl-3.5 text-muted-foreground" : "font-semibold"}
+                  className={line.indent ? "pl-4 text-muted-foreground" : "font-semibold"}
                   cellProps={cellProps}
                 />
                 {events.map((c) => (
@@ -213,7 +213,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
             <div
               role="row"
               {...rowProps("profit")}
-              className="ledger-row ledger-highlight border-b-2 border-espresso py-[13px]"
+              className="ledger-row ledger-highlight border-b-2 border-espresso py-3"
             >
               <SortLabel
                 line="profit"
@@ -245,7 +245,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
             <div
               role="row"
               {...rowProps("margin")}
-              className="ledger-row border-b border-input py-[11px]"
+              className="ledger-row border-b border-input py-3"
             >
               <SortLabel
                 line="margin"
@@ -277,7 +277,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
             <div
               role="row"
               {...rowProps("tips")}
-              className="ledger-row py-[11px] text-xs text-muted-foreground"
+              className="ledger-row py-3 text-xs text-muted-foreground"
             >
               <SortLabel
                 line="tips"
@@ -308,13 +308,13 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
             summary={
               <>
                 {c.key === "overall" ? (
-                  <span aria-hidden className="grid h-8 min-w-8 place-items-center rounded-[10px] bg-highlight px-1 text-[10px] font-bold text-highlight-foreground">ALL</span>
+                  <span aria-hidden className="grid h-8 min-w-8 place-items-center rounded-[12px] bg-foreground px-1 text-[10px] font-bold text-background">ALL</span>
                 ) : (
                   <EventMark name={c.name} size="md" />
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold leading-tight" title={c.name}>{c.name}</span>
-                  <span className="num mt-0.5 block truncate text-xs text-muted-foreground">
+                  <span className="num mt-1 block truncate text-xs text-muted-foreground">
                     {c.netSalesCents > 0 ? `${money(c.netSalesCents)} sales · ${formatPercent(c.marginPct)} margin` : "No sales yet"}
                   </span>
                 </span>
@@ -324,7 +324,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
               </>
             }
           >
-            <dl className="num space-y-1.5 text-[13px]">
+            <dl className="num space-y-2 text-[13px]">
               <MobileLine label="Net sales" value={money(c.netSalesCents)} strong />
               {c.cogsCents > 0 && <MobileLine label="Cost of goods" value={neg(c.cogsCents)} muted />}
               {c.cogsCents > 0 && <MobileLine label="Gross profit" value={formatMoney(c.grossProfitCents)} strong />}

@@ -125,9 +125,9 @@ export function ImportedDataManager({
           <span className="min-w-0">
             <span className="block text-sm font-medium">
               {days.length} imported day{days.length === 1 ? "" : "s"}
-              {untagged.length > 0 && <span className="ml-2 rounded-full bg-warning-muted px-2 py-0.5 text-2xs font-semibold text-warning-ink">{untagged.length} without an event</span>}
+              {untagged.length > 0 && <span className="ml-2 rounded-full bg-warning-muted px-2 py-1 text-2xs font-semibold text-warning-ink">{untagged.length} without an event</span>}
             </span>
-            <span className="mt-0.5 block text-2xs text-muted-foreground">{money(totalNet)} net sales · tag days with an event, or delete them</span>
+            <span className="mt-1 block text-2xs text-muted-foreground">{money(totalNet)} net sales · tag days with an event, or delete them</span>
           </span>
           <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
@@ -153,14 +153,14 @@ export function ImportedDataManager({
         <div className="rounded-2xl bg-muted/40 pt-4">
           {(
             <div className="grid gap-3 px-4 pb-4">
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 <label htmlFor="tag-event" className="text-xs text-muted-foreground">Event</label>
                 <select id="tag-event" value={tagEvent} onChange={(e) => setTagEvent(e.target.value)} className="select-native h-10 w-full">
                   <option value="">No event (clear the tag)</option>
                   {events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </select>
               </div>
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 <label htmlFor="tag-scope" className="text-xs text-muted-foreground">Which days</label>
                 <select id="tag-scope" value={scope} onChange={(e) => setScope(e.target.value as "untagged" | "range" | "today")} className="select-native h-10 w-full">
                   <option value="untagged">Days without an event ({untagged.length})</option>
@@ -170,11 +170,11 @@ export function ImportedDataManager({
               </div>
               {scope === "range" && (
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="grid gap-1.5">
+                  <div className="grid gap-2">
                     <label htmlFor="tag-from" className="text-xs text-muted-foreground">From</label>
                     <input id="tag-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 w-full min-w-0 rounded-full border-0 bg-muted/60 px-3 text-[13px]" />
                   </div>
-                  <div className="grid gap-1.5">
+                  <div className="grid gap-2">
                     <label htmlFor="tag-to" className="text-xs text-muted-foreground">To</label>
                     <input id="tag-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-10 w-full min-w-0 rounded-full border-0 bg-muted/60 px-3 text-[13px]" />
                   </div>
@@ -216,7 +216,7 @@ export function ImportedDataManager({
         <div>
           <ul className="divide-y divide-border-soft overflow-hidden rounded-2xl bg-muted/40">
             {(showAllGroups ? eventGroups : eventGroups.slice(0, 5)).map((g) => (
-              <li key={g.id} className="flex items-center gap-2.5 py-1.5 pl-3 pr-1.5">
+              <li key={g.id} className="flex items-center gap-3 py-2 pl-3 pr-2">
                 <EventMark name={g.name} size="xs" />
                 <span className="min-w-0 flex-1 truncate text-sm">{g.name}</span>
                 <span className="num shrink-0 text-2xs text-muted-foreground">{g.days}d · {money(g.netDollars)}</span>
@@ -233,7 +233,7 @@ export function ImportedDataManager({
             ))}
           </ul>
           {eventGroups.length > 5 && (
-            <button type="button" onClick={() => setShowAllGroups((v) => !v)} className="mt-1.5 px-1 text-xs font-medium text-brand-ink">
+            <button type="button" onClick={() => setShowAllGroups((v) => !v)} className="mt-2 px-1 text-xs font-medium text-brand-ink">
               {showAllGroups ? "Show fewer" : `Show all ${eventGroups.length}`}
             </button>
           )}
@@ -262,7 +262,7 @@ export function ImportedDataManager({
           {/* Phone: one card per day, so a date never wraps in a squeezed column. */}
           <div className="max-h-[min(70vh,560px)] divide-y divide-border-soft overflow-y-auto overscroll-contain rounded-2xl bg-muted/40 lg:hidden">
             {days.map((d) => (
-              <div key={d.iso} className="flex items-center gap-2.5 py-2 pl-3 pr-1.5">
+              <div key={d.iso} className="flex items-center gap-3 py-2 pl-3 pr-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                     <span className="text-sm font-semibold">{d.label}</span>

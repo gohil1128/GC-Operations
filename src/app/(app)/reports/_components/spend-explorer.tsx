@@ -113,7 +113,7 @@ export function SpendExplorer({ suppliers, categories }: { suppliers: SpendTable
           <button
             type="button"
             aria-label={`Showing ${slice.label}. Change which event or group of spend this shows`}
-            className="lg-press flex min-h-11 w-full items-center gap-2.5 rounded-full border border-border bg-card px-4 text-left text-sm hover:bg-muted"
+            className="lg-press flex min-h-11 w-full items-center gap-3 rounded-full border border-border bg-card px-4 text-left text-sm hover:bg-muted"
           >
             {slice.color ? (
               <EventMark name={slice.label} size="xs" />
@@ -130,7 +130,7 @@ export function SpendExplorer({ suppliers, categories }: { suppliers: SpendTable
             return (
               <React.Fragment key={s.id}>
                 {i === 1 && <DropdownMenuSeparator />}
-                <DropdownMenuItem onSelect={() => setSliceId(s.id)} className="gap-2.5">
+                <DropdownMenuItem onSelect={() => setSliceId(s.id)} className="gap-3">
                   {s.color ? (
                     <EventMark name={s.label} size="xs" />
                   ) : (

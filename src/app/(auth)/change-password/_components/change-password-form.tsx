@@ -41,7 +41,7 @@ export function ChangePasswordForm({ forced, returnTo }: { forced: boolean; retu
 
   if (state?.ok) {
     return (
-      <p className="flex items-center gap-2 rounded-2xl bg-success-muted px-3.5 py-3 text-sm text-success">
+      <p className="flex items-center gap-2 rounded-2xl bg-success-muted px-4 py-3 text-sm text-success">
         <CheckCircle2 className="h-4 w-4 shrink-0" />
         Password changed. Taking you through…
       </p>
@@ -49,8 +49,8 @@ export function ChangePasswordForm({ forced, returnTo }: { forced: boolean; retu
   }
 
   return (
-    <form action={formAction} className="grid gap-3.5">
-      <div className="grid gap-1.5">
+    <form action={formAction} className="grid gap-4">
+      <div className="grid gap-2">
         <Label htmlFor="currentPassword" className="text-xs text-muted-foreground">
           {forced ? "The password you were given" : "Current password"}
         </Label>
@@ -64,7 +64,7 @@ export function ChangePasswordForm({ forced, returnTo }: { forced: boolean; retu
         />
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="newPassword" className="text-xs text-muted-foreground">New password</Label>
         <Input
           id="newPassword"
@@ -78,7 +78,7 @@ export function ChangePasswordForm({ forced, returnTo }: { forced: boolean; retu
         <p className="text-2xs text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters.</p>
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="confirmPassword" className="text-xs text-muted-foreground">Repeat new password</Label>
         <Input
           id="confirmPassword"
@@ -91,7 +91,7 @@ export function ChangePasswordForm({ forced, returnTo }: { forced: boolean; retu
       </div>
 
       {state?.error && (
-        <p className="rounded-2xl bg-destructive-muted px-3.5 py-2.5 text-xs text-destructive">{state.error}</p>
+        <p className="rounded-2xl bg-destructive-muted px-4 py-3 text-xs text-destructive">{state.error}</p>
       )}
 
       <Submit label={forced ? "Set my password" : "Change password"} />

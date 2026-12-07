@@ -37,7 +37,7 @@ const Note = ({ reply }: { reply: Reply | null }) => (
 export function SquareSyncNow() {
   const { pending, reply, run } = useAction();
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="flex flex-col items-start gap-2">
       <Button size="sm" disabled={pending} onClick={() => run(syncSquareNowAction)}>
         {pending ? "Syncing…" : "Sync now"}
       </Button>
@@ -60,7 +60,7 @@ export function SquareHistory() {
   const [day, setDay] = React.useState("");
   const oneDay = days === 0;
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="flex flex-col items-start gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="square-history">How far back</label>
         <select
@@ -98,7 +98,7 @@ export function UseSquareForDays({ days }: { days: string[] }) {
   const { pending, reply, run } = useAction({ toastOnSuccess: true });
   const [sure, setSure] = React.useState(false);
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="flex flex-col items-start gap-2">
       {sure ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" disabled={pending} onClick={() => run(() => replaceManualDaysWithSquareAction(days))}>
@@ -118,7 +118,7 @@ export function SquareDisconnect() {
   const { pending, reply, run } = useAction({ toastOnSuccess: true });
   const [sure, setSure] = React.useState(false);
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="flex flex-col items-start gap-2">
       {sure ? (
         <div className="flex items-center gap-2">
           <Button size="sm" variant="destructive" disabled={pending} onClick={() => run(disconnectSquareAction)}>
@@ -143,8 +143,8 @@ export function TagUntaggedDays({ count, fromCloses, events }: { count: number; 
   return (
     <div className="rounded-2xl bg-warning-muted px-4 py-3 text-sm text-warning-ink">
       <p className="font-semibold">{count} day{count === 1 ? "" : "s"} of sales {count === 1 ? "has" : "have"} no event</p>
-      <p className="mt-0.5 text-xs opacity-90">Square only tags a day itself when exactly one event covers it. Give them one here.</p>
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      <p className="mt-1 text-xs opacity-90">Square only tags a day itself when exactly one event covers it. Give them one here.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="tag-untagged-event">Event</label>
         <select id="tag-untagged-event" value={eventId} onChange={(e) => setEventId(e.target.value)} className="select-native h-10 max-w-full">
           {events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}

@@ -112,7 +112,7 @@ export function CapitalSection({ assets, events }: { assets: Asset[]; events: Ev
                     </TableCell>
                     <TableCell>
                       {a.event ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs">
+                        <span className="inline-flex items-center gap-2 text-xs">
                           <EventMark name={a.event.name} size="xs" />
                           {a.event.name}
                         </span>
@@ -187,7 +187,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
   return (
     <div>
       <div className="text-2xs uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-0.5 num text-base font-semibold">{value}</div>
+      <div className="mt-1 num text-base font-semibold">{value}</div>
       <div className="text-2xs text-muted-foreground">{sub}</div>
     </div>
   );
@@ -277,12 +277,12 @@ function EditAssetButton({ asset, events }: { asset: Asset; events: Event[] }) {
 function AssetFields({ events, defaults }: { events: Event[]; defaults: Partial<Asset> }) {
   return (
     <>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="cap-name">Equipment name</Label>
         <Input id="cap-name" name="name" required autoFocus defaultValue={defaults.name ?? ""} placeholder="Hot holding unit · Tea dispenser · …" />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="cap-cat">Category</Label>
           <Select name="category" defaultValue={defaults.category ?? CAPITAL_CATEGORIES[0]}>
             <SelectTrigger id="cap-cat"><SelectValue /></SelectTrigger>
@@ -291,17 +291,17 @@ function AssetFields({ events, defaults }: { events: Event[]; defaults: Partial<
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="cap-vendor">Vendor (optional)</Label>
           <Input id="cap-vendor" name="vendor" defaultValue={defaults.vendor ?? ""} placeholder="Amazon · Restaurant Depot · …" />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="cap-date">Purchase date</Label>
           <Input id="cap-date" name="purchaseDate" type="date" required defaultValue={defaults.purchaseDate ?? ""} />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="cap-price">Purchase price ($)</Label>
           <Input
             id="cap-price"
@@ -315,7 +315,7 @@ function AssetFields({ events, defaults }: { events: Event[]; defaults: Partial<
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="cap-life">Useful life (months)</Label>
           <Input
             id="cap-life"
@@ -327,7 +327,7 @@ function AssetFields({ events, defaults }: { events: Event[]; defaults: Partial<
           />
           <span className="text-2xs text-muted-foreground">Leave blank if you don&apos;t want to depreciate.</span>
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="cap-salvage">Salvage value ($)</Label>
           <Input
             id="cap-salvage"
@@ -340,7 +340,7 @@ function AssetFields({ events, defaults }: { events: Event[]; defaults: Partial<
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="cap-status">Status</Label>
           <Select name="status" defaultValue={defaults.status ?? "IN_SERVICE"}>
             <SelectTrigger id="cap-status"><SelectValue /></SelectTrigger>
@@ -352,7 +352,7 @@ function AssetFields({ events, defaults }: { events: Event[]; defaults: Partial<
           </Select>
         </div>
         {events.length > 0 && (
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="cap-event">Event (optional)</Label>
             <Select name="eventId" defaultValue={defaults.event?.id ?? "none"}>
               <SelectTrigger id="cap-event"><SelectValue placeholder="No event" /></SelectTrigger>
@@ -371,7 +371,7 @@ function AssetFields({ events, defaults }: { events: Event[]; defaults: Partial<
           </div>
         )}
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="cap-notes">Notes (optional)</Label>
         <Textarea id="cap-notes" name="notes" rows={2} defaultValue={defaults.notes ?? ""} placeholder="Serial #, warranty, where it lives…" />
       </div>

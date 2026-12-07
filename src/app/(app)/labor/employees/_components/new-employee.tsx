@@ -33,11 +33,11 @@ export function NewEmployeeButton() {
           }}
           className="grid gap-3"
         >
-          <div className="grid gap-1.5"><Label htmlFor="name">Name</Label><Input id="name" name="name" required /></div>
-          <div className="grid gap-1.5"><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" /></div>
+          <div className="grid gap-2"><Label htmlFor="name">Name</Label><Input id="name" name="name" required /></div>
+          <div className="grid gap-2"><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5"><Label htmlFor="position">Position</Label><Input id="position" name="position" required placeholder="Cook, Server, ..." /></div>
-            <div className="grid gap-1.5"><Label htmlFor="hourlyRateDollars">Wage ($/hr)</Label><Input id="hourlyRateDollars" name="hourlyRateDollars" type="number" step="0.01" min="0" required /></div>
+            <div className="grid gap-2"><Label htmlFor="position">Position</Label><Input id="position" name="position" required placeholder="Cook, Server, ..." /></div>
+            <div className="grid gap-2"><Label htmlFor="hourlyRateDollars">Wage ($/hr)</Label><Input id="hourlyRateDollars" name="hourlyRateDollars" type="number" step="0.01" min="0" required /></div>
           </div>
           <input type="hidden" name="isActive" value="true" />
           <DialogFooter>

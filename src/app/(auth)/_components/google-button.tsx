@@ -19,7 +19,7 @@ function Inner({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="lg-press inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-border bg-card text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+      className="lg-press inline-flex h-12 w-full items-center justify-center gap-3 rounded-full border border-border bg-card text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
     >
       <GoogleMark />
       {pending ? "Opening Google…" : label}

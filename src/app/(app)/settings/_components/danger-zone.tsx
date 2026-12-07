@@ -77,7 +77,7 @@ export function DangerZone({ counts }: { counts: Counts }) {
               Your business, locations, and login accounts will be kept.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="confirm-wipe">
               Type <span className="font-mono font-semibold">WIPE</span> to confirm
             </Label>

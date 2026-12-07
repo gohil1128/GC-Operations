@@ -60,12 +60,12 @@ export function HeroCard({
   return (
     <section className="rounded-[28px] bg-card p-5 sm:p-6" aria-label="Sales at a glance">
       <div className="flex items-start gap-4">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-highlight text-highlight-foreground">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-muted text-foreground">
           <Wallet className="h-5 w-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           {labelSlot ?? <div className="text-[12.5px] text-muted-foreground">{figureLabel}</div>}
-          <div className="display-num mt-0.5 truncate text-[34px] font-medium leading-tight tracking-[-0.025em] tabular-nums sm:text-[40px]">
+          <div className="display-num mt-1 truncate text-[34px] font-medium leading-tight tracking-[-0.025em] tabular-nums sm:text-[40px]">
             {figure}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
@@ -107,10 +107,10 @@ export function HeroCard({
               className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-foreground/35"
               style={{ bottom: `${(avg / max) * 146}px` }}
             />
-            <div className="flex h-[168px] items-end justify-between gap-2.5 sm:gap-3">
+            <div className="flex h-[168px] items-end justify-between gap-3 sm:gap-3">
               {days.map((d, i) => (
                 <div key={d.businessDate.toISOString()} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-                  <span className={cn("num mb-1.5 text-[10.5px] font-semibold leading-none tabular-nums", i === last ? "text-foreground" : "text-muted-foreground")}>
+                  <span className={cn("num mb-2 text-[10.5px] font-semibold leading-none tabular-nums", i === last ? "text-foreground" : "text-muted-foreground")}>
                     {compact(d.netSalesCents)}
                   </span>
                   <div className="relative flex h-[146px] w-full max-w-[34px] items-end">
@@ -118,7 +118,7 @@ export function HeroCard({
                     <div
                       className={cn(
                         "w-full rounded-t-[3px]",
-                        i === last ? "bg-highlight" : "bg-foreground/70",
+                        i === last ? "bg-foreground" : "bg-foreground/35",
                       )}
                       // Never fully flat: a night that took money should not draw
                       // as the same nothing as a night that did not happen.
@@ -129,7 +129,7 @@ export function HeroCard({
               ))}
             </div>
           </div>
-          <div aria-hidden className="flex justify-between gap-2.5 border-t border-foreground/25 pt-2 sm:gap-3">
+          <div aria-hidden className="flex justify-between gap-3 border-t border-foreground/25 pt-2 sm:gap-3">
             {days.map((d, i) => (
               <span
                 key={d.businessDate.toISOString()}

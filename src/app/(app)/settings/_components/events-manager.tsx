@@ -56,11 +56,11 @@ export function EventsManager({ events }: { events: Ev[] }) {
       <div className="divide-y divide-border-soft overflow-hidden rounded-2xl bg-muted/40">
         {events.map((e) => {
           return (
-            <div key={e.id} className="flex items-center gap-3 py-2.5 pl-3 pr-1.5">
+            <div key={e.id} className="flex items-center gap-3 py-3 pl-3 pr-2">
               <EventMark name={e.name} size="md" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium leading-snug">{e.name}</div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-2xs text-muted-foreground">
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 text-2xs text-muted-foreground">
                   <span>{formatRange(e.startDate, e.endDate)}</span>
                   {e.feeCents > 0 && <span>· Fee {money(e.feeCents)}</span>}
                   {!e.isActive && <span>· Inactive</span>}
@@ -74,7 +74,7 @@ export function EventsManager({ events }: { events: Ev[] }) {
           );
         })}
         {events.length === 0 && (
-          <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+          <div className="px-4 py-8 text-center text-xs text-muted-foreground">
             <Calendar className="h-4 w-4 mx-auto mb-1 opacity-50" />
             No events yet. Create one to tag days and analyze performance.
           </div>
@@ -114,23 +114,23 @@ function NewEventButton() {
           }}
           className="grid gap-3"
         >
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="ev-name">Event name</Label>
             <Input id="ev-name" name="name" required placeholder="e.g. Bollywood Night, Summer Fest" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="ev-start">Start date</Label>
               <Input id="ev-start" name="startDate" type="date" required defaultValue={today} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="ev-end">End date</Label>
               <Input id="ev-end" name="endDate" type="date" required defaultValue={today} />
             </div>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label>Color</Label>
-            <div className="flex gap-1.5 flex-wrap">
+            <div className="flex gap-2 flex-wrap">
               {PALETTE.map((c) => (
                 <button
                   key={c}
@@ -144,11 +144,11 @@ function NewEventButton() {
             </div>
           </div>
           <div className="grid grid-cols-[1fr_2fr] gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="ev-fee">Event fee ($)</Label>
               <Input id="ev-fee" name="feeDollars" type="number" step="0.01" min="0" defaultValue="0" />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="ev-fee-note">Fee note (optional)</Label>
               <Input id="ev-fee-note" name="feeNote" placeholder="Booth rental · vendor permit · entry fee…" />
             </div>
@@ -156,7 +156,7 @@ function NewEventButton() {
           <p className="text-2xs text-muted-foreground -mt-1">
             Paid upfront to participate (booth fee, vendor permit, etc.). Counts as an event-scoped operating expense.
           </p>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="ev-notes">Notes (optional)</Label>
             <Textarea id="ev-notes" name="notes" rows={2} />
           </div>
@@ -231,14 +231,14 @@ function TwoStepDeleteEventButton({ event }: { event: Ev }) {
                 <div className="space-y-3 pt-1">
                   <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
                     <div className="font-medium text-destructive mb-1">Will be permanently deleted:</div>
-                    <ul className="list-disc list-inside text-foreground/80 space-y-0.5">
+                    <ul className="list-disc list-inside text-foreground/80 space-y-1">
                       <li>All <strong>daily sales</strong> tagged to &quot;{event.name}&quot;</li>
                       <li>All <strong>per-item sales</strong> tagged to &quot;{event.name}&quot;</li>
                     </ul>
                   </div>
                   <div className="rounded-lg border border-success/40 bg-success/5 p-3 text-sm">
                     <div className="font-medium text-success mb-1">Will be kept (just untagged):</div>
-                    <ul className="list-disc list-inside text-foreground/80 space-y-0.5">
+                    <ul className="list-disc list-inside text-foreground/80 space-y-1">
                       <li>All <strong>invoices</strong></li>
                       <li>All <strong>cash closes</strong></li>
                     </ul>
@@ -288,23 +288,23 @@ function EditEventButton({ event }: { event: Ev }) {
           }}
           className="grid gap-3"
         >
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor={`name-${event.id}`}>Name</Label>
             <Input id={`name-${event.id}`} name="name" required defaultValue={event.name} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label>Start date</Label>
               <Input name="startDate" type="date" required defaultValue={event.startDate} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label>End date</Label>
               <Input name="endDate" type="date" required defaultValue={event.endDate} />
             </div>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label>Color</Label>
-            <div className="flex gap-1.5 flex-wrap">
+            <div className="flex gap-2 flex-wrap">
               {PALETTE.map((c) => (
                 <button
                   key={c}
@@ -317,7 +317,7 @@ function EditEventButton({ event }: { event: Ev }) {
             </div>
           </div>
           <div className="grid grid-cols-[1fr_2fr] gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`fee-${event.id}`}>Event fee ($)</Label>
               <Input
                 id={`fee-${event.id}`}
@@ -328,7 +328,7 @@ function EditEventButton({ event }: { event: Ev }) {
                 defaultValue={(event.feeCents / 100).toFixed(2)}
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`feenote-${event.id}`}>Fee note (optional)</Label>
               <Input
                 id={`feenote-${event.id}`}
@@ -341,7 +341,7 @@ function EditEventButton({ event }: { event: Ev }) {
           <p className="text-2xs text-muted-foreground -mt-1">
             Booth / vendor / entry fee paid upfront. Counts as an event-scoped operating expense.
           </p>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label>Notes</Label>
             <Textarea name="notes" rows={2} defaultValue={event.notes} />
           </div>

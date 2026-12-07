@@ -56,7 +56,7 @@ function Field({ label, value, onCopy, copied, mono }: { label: string; value: s
   return (
     <div>
       <div className="text-2xs uppercase tracking-wide text-muted-foreground mb-1">{label}</div>
-      <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5">
+      <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-2">
         <code className={`flex-1 text-sm break-all ${mono ? "font-mono" : ""}`}>{value}</code>
         <Button size="sm" variant="ghost" onClick={onCopy} className="h-7">
           {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}

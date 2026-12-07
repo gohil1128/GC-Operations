@@ -41,7 +41,7 @@ const GLYPH = { up: "▲ ", down: "▼ ", alert: "", flat: "" } as const;
 
 export function KpiStrip({ items, className }: { items: Kpi[]; className?: string }) {
   return (
-    <div className={cn("mt-[18px] grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4", className)}>
+    <div className={cn("mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4", className)}>
       {items.map((k) => {
         const Icon = k.icon;
         return (
@@ -53,7 +53,7 @@ export function KpiStrip({ items, className }: { items: Kpi[]; className?: strin
           */
           <div
             key={k.label}
-            className="flex min-w-0 flex-col gap-1 rounded-3xl bg-card px-3 py-3.5 sm:flex-row sm:items-start sm:gap-3.5 sm:px-[18px] sm:py-4"
+            className="flex min-w-0 flex-col gap-1 rounded-3xl bg-card px-3 py-4 sm:flex-row sm:items-start sm:gap-4 sm:px-5 sm:py-4"
           >
             <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-full bg-muted sm:grid">
               <Icon className="h-[18px] w-[18px] text-foreground" aria-hidden />
@@ -70,7 +70,7 @@ export function KpiStrip({ items, className }: { items: Kpi[]; className?: strin
                 {k.delta && (
                   <span
                     className={cn(
-                      "rounded-full px-[7px] py-0.5 text-[11px] font-semibold",
+                      "rounded-full px-2 py-1 text-[11px] font-semibold",
                       CHIP[k.delta.tone],
                     )}
                   >
@@ -79,7 +79,7 @@ export function KpiStrip({ items, className }: { items: Kpi[]; className?: strin
                   </span>
                 )}
               </div>
-              <div className="mt-[3px] line-clamp-2 text-[11px] text-muted-foreground">{k.sub}</div>
+              <div className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{k.sub}</div>
             </div>
           </div>
         );

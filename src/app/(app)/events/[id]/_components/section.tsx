@@ -26,11 +26,11 @@ export function EventSection({
 }) {
   return (
     <section className="bento overflow-hidden">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3.5 sm:px-5">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-4 sm:px-5">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold">
           {title}
           {count !== null && (
-            <span className="num rounded-full bg-beige px-2 py-0.5 text-2xs font-semibold text-secondary-foreground">
+            <span className="num rounded-full bg-beige px-2 py-1 text-2xs font-semibold text-secondary-foreground">
               {count.toLocaleString()}
             </span>
           )}

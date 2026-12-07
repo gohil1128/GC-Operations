@@ -35,7 +35,7 @@ export function EventPnlCards({ columns }: { columns: PnlColumn[] }) {
 
   return (
     <div className="space-y-3">
-      {overall && <PnlCard column={overall} hero />}
+      {overall && <PnlCard column={overall} />}
       {/* Every event as one line in one card: name, sales and margin, profit.
           Tap a line for its full breakdown. */}
       {active.length > 0 && (
@@ -51,7 +51,7 @@ export function EventPnlCards({ columns }: { columns: PnlColumn[] }) {
                     <EventMark name={c.name} size="md" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold leading-tight" title={c.name}>{c.name}</span>
-                      <span className="mt-0.5 block truncate text-xs tabular-nums text-muted-foreground">
+                      <span className="mt-1 block truncate text-xs tabular-nums text-muted-foreground">
                         Sales {formatMoney(c.netSalesCents)}
                         {hasSales && <> · {formatPercent(c.marginPct)} margin</>}
                       </span>
@@ -102,7 +102,7 @@ function Breakdown({ c, hero = false }: { c: PnlColumn; hero?: boolean }) {
             <div className={cn(hero ? "bg-highlight-foreground/35" : loss ? "bg-destructive" : "bg-foreground/25")} style={{ width: `${spentPct}%` }} />
             {!loss && <div className={cn("flex-1", hero ? "bg-highlight-foreground" : "bg-brand-ink")} />}
           </div>
-          <p className={cn("mt-1.5 flex justify-between gap-3 text-[11px] tabular-nums", sub)}>
+          <p className={cn("mt-2 flex justify-between gap-3 text-[11px] tabular-nums", sub)}>
             <span>Sales {formatMoney(c.netSalesCents)}</span>
             <span>Costs {formatMoney(costs)}</span>
           </p>
@@ -130,7 +130,7 @@ function PnlCard({ column: c, hero = false }: { column: PnlColumn; hero?: boolea
   return (
     <article
       aria-label={c.key === "overall" ? "Overall profit and loss" : `${c.name} profit and loss`}
-      className={cn("rounded-3xl px-4 pb-1 pt-3.5", hero ? "bg-highlight text-highlight-foreground" : "bg-card")}
+      className={cn("rounded-3xl px-4 pb-1 pt-4", hero ? "bg-highlight text-highlight-foreground" : "bg-card")}
     >
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
@@ -140,7 +140,7 @@ function PnlCard({ column: c, hero = false }: { column: PnlColumn; hero?: boolea
           </p>
         </div>
         {hasSales && (
-          <span className={cn("mb-1 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums", hero ? "bg-highlight-foreground/10" : loss ? "bg-destructive-muted text-destructive" : "bg-success-muted text-success")}>
+          <span className={cn("mb-1 shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold tabular-nums", hero ? "bg-highlight-foreground/10" : loss ? "bg-destructive-muted text-destructive" : "bg-success-muted text-success")}>
             {loss ? "▼ " : "▲ "}{formatPercent(Math.abs(c.marginPct))} margin
           </span>
         )}

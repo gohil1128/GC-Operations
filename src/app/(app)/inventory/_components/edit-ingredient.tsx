@@ -69,11 +69,11 @@ export function EditIngredientButton({
           className="grid gap-3"
         >
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`ei-name-${ingredient.id}`}>Name</Label>
               <Input id={`ei-name-${ingredient.id}`} name="name" required defaultValue={ingredient.name} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`ei-cat-${ingredient.id}`}>Category</Label>
               <CategorySelect
                 id={`ei-cat-${ingredient.id}`}
@@ -85,21 +85,21 @@ export function EditIngredientButton({
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`ei-sku-${ingredient.id}`}>SKU</Label>
               <Input id={`ei-sku-${ingredient.id}`} name="sku" defaultValue={ingredient.sku ?? ""} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`ei-unit-${ingredient.id}`}>Stock unit</Label>
               <UnitSelect id={`ei-unit-${ingredient.id}`} name="unit" defaultValue={ingredient.unit} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`ei-cost-${ingredient.id}`}>Last cost ($/unit)</Label>
               <Input id={`ei-cost-${ingredient.id}`} name="lastCostDollars" type="number" step="0.01" min="0" required defaultValue={ingredient.lastCostDollars.toFixed(2)} />
             </div>
           </div>
 
-          <div className="grid gap-1.5 rounded-lg border bg-muted/30 p-3">
+          <div className="grid gap-2 rounded-lg border bg-muted/30 p-3">
             <Label htmlFor={`ei-onhand-${ingredient.id}`}>Volume on hand</Label>
             <Input
               id={`ei-onhand-${ingredient.id}`}
@@ -116,15 +116,15 @@ export function EditIngredientButton({
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`ei-par-${ingredient.id}`}>Par level</Label>
               <Input id={`ei-par-${ingredient.id}`} name="parLevel" type="number" step="0.01" min="0" defaultValue={ingredient.parLevel} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`ei-rp-${ingredient.id}`}>Reorder point</Label>
               <Input id={`ei-rp-${ingredient.id}`} name="reorderPoint" type="number" step="0.01" min="0" defaultValue={ingredient.reorderPoint} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`ei-rq-${ingredient.id}`}>Reorder qty</Label>
               <Input id={`ei-rq-${ingredient.id}`} name="reorderQty" type="number" step="0.01" min="0" defaultValue={ingredient.reorderQty} />
             </div>

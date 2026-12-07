@@ -42,7 +42,7 @@ const buttonVariants = cva(
         // Heights are 40/36/48 rather than 36/32/44: a thumb needs the room, and
         // the small size is used 95 times, mostly on a phone.
         default: "h-10 px-4",
-        sm: "h-9 px-3.5 text-[13px] [&_svg:not([class*='h-'])]:h-3.5 [&_svg:not([class*='w-'])]:w-3.5",
+        sm: "h-9 px-4 text-[13px] [&_svg:not([class*='h-'])]:h-3.5 [&_svg:not([class*='w-'])]:w-3.5",
         lg: "h-12 px-6 text-[0.95rem]",
         icon: "h-10 w-10",
         "icon-sm": "h-9 w-9 [&_svg:not([class*='h-'])]:h-3.5 [&_svg:not([class*='w-'])]:w-3.5",

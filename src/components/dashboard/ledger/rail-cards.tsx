@@ -29,10 +29,10 @@ export function TopItemsCard({
   // Marigold for the leaders, then neutral steps that fade with rank. The old ramp
   // dropped into amber below the top two, but amber is this app's CAUTION
   // colour, and a bar that merely sold less should not look like a warning.
-  const tone = ["bg-highlight", "bg-highlight", "bg-foreground/60", "bg-foreground/45", "bg-foreground/30"];
+  const tone = ["bg-foreground/80", "bg-foreground/65", "bg-foreground/50", "bg-foreground/40", "bg-foreground/30"];
 
   return (
-    <section className="panel p-[18px]">
+    <section className="panel p-5">
       <header className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Top items</h2>
         <span className="text-2xs text-muted-foreground">by revenue</span>
@@ -42,7 +42,7 @@ export function TopItemsCard({
           No item-level sales in this range. Upload the Square per-item CSV to see the mix.
         </p>
       ) : (
-        <ul className="mt-3.5 flex flex-col gap-2.5 text-xs">
+        <ul className="mt-4 flex flex-col gap-3 text-xs">
           {top.map((it, i) => (
             <li key={it.itemName}>
               <div className="flex items-baseline justify-between gap-3">
@@ -53,7 +53,7 @@ export function TopItemsCard({
               </div>
               {/* Quantity rides on the bar's own line, so the card carries the
                   extra figure without growing a row taller. */}
-              <div className="mt-1.5 flex items-center gap-2">
+              <div className="mt-2 flex items-center gap-2">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-beige">
                   <div
                     className={cn("h-full rounded-full", tone[i % tone.length])}
@@ -84,7 +84,7 @@ export type DueInvoice = {
 
 export function InvoicesDueCard({ invoices, now }: { invoices: DueInvoice[]; now: Date }) {
   return (
-    <section className="panel p-[18px]">
+    <section className="panel p-5">
       <header className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Invoices due</h2>
         <Link
@@ -104,7 +104,7 @@ export function InvoicesDueCard({ invoices, now }: { invoices: DueInvoice[]; now
               <li
                 key={inv.id}
                 className={cn(
-                  "flex items-center justify-between gap-3 py-2.5",
+                  "flex items-center justify-between gap-3 py-3",
                   i < invoices.length - 1 && "border-b border-input",
                 )}
               >
@@ -154,7 +154,7 @@ export type UpcomingEvent = {
 */
 export function UpcomingEventsCard({ events }: { events: UpcomingEvent[] }) {
   return (
-    <section className="panel p-[18px]">
+    <section className="panel p-5">
       <header className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Upcoming events</h2>
         <Link
@@ -175,19 +175,17 @@ export function UpcomingEventsCard({ events }: { events: UpcomingEvent[] }) {
               <Link
                 href={`/events/${e.id}`}
                 className={cn(
-                  "block rounded-lg px-3 py-2.5 transition-opacity hover:opacity-90",
-                  i === 0 ? "bg-highlight text-highlight-foreground" : "bg-beige",
+                  "block rounded-lg px-3 py-3 transition-opacity hover:opacity-90",
+                  "bg-beige",
                 )}
               >
               <div className="flex items-center gap-2 text-xs font-semibold">
-                {i !== 0 && (
-                  <EventMark name={e.name} size="xs" />
-                )}
+                <EventMark name={e.name} size="xs" />
                 <span className="truncate" title={e.name}>
                   {e.name}
                 </span>
               </div>
-              <div className={cn("mt-0.5 text-2xs", i === 0 ? "opacity-75" : "text-muted-foreground")}>
+              <div className={"mt-1 text-2xs text-muted-foreground"}>
                 {fmtDate(e.startDate, "MMM d")}
                 {e.endDate.getTime() !== e.startDate.getTime() && <> – {fmtDate(e.endDate, "MMM d")}</>}
                 {e.feeCents > 0 && <> · fee {formatMoney(e.feeCents)}</>}

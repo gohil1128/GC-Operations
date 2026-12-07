@@ -155,7 +155,7 @@ export function ItemsManager({ items, recipes }: { items: Item[]; recipes: Recip
                     <div className="text-2xs text-muted-foreground">{i.dayCount} day{i.dayCount === 1 ? "" : "s"}</div>
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <span className={`h-2 w-2 rounded-full shrink-0 ${s.dot}`} />
                       <Select value={cur} onValueChange={(v) => onCategory(i.itemName, v)} disabled={busy === `cat:${i.itemName}`}>
                         <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
@@ -178,7 +178,7 @@ export function ItemsManager({ items, recipes }: { items: Item[]; recipes: Recip
                   {/* Pointing an item at its recipe is what makes a margin
                       possible: Square sends a name and a price, never a cost. */}
                   <TableCell>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <Select
                         value={links[i.itemName] ?? NO_RECIPE}
                         onValueChange={(v) => onRecipe(i.itemName, v)}

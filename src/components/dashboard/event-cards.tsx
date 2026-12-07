@@ -63,18 +63,12 @@ export function EventCards({ events, highlightId }: { events: EventCard[]; highl
                 <Link
                   href={`/events/${e.id}`}
                   className={cn(
-                    "lg-press flex h-full flex-col rounded-3xl p-4",
-                    lit ? "bg-highlight text-highlight-foreground" : "bg-card",
+                    "lg-press flex h-full flex-col rounded-3xl bg-card p-4 shadow-depth-1",
+                    lit && "ring-1 ring-foreground/15",
                   )}
                 >
-                  <div className="flex items-center gap-2.5">
-                    {lit ? (
-                      <span aria-hidden className="grid h-9 min-w-9 shrink-0 place-items-center rounded-[12px] bg-highlight-foreground px-1 text-[13px] font-bold text-highlight">
-                        {eventInitials(e.name)}
-                      </span>
-                    ) : (
-                      <EventMark name={e.name} size="lg" className="h-9 min-w-9 rounded-[12px] text-[13px]" />
-                    )}
+                  <div className="flex items-center gap-3">
+                    <EventMark name={e.name} size="lg" className="h-9 min-w-9 rounded-[12px] text-[13px]" />
                     <span className="min-w-0 line-clamp-2 break-words text-[13.5px] font-semibold leading-tight" title={e.name}>
                       {e.name}
                     </span>
@@ -82,7 +76,7 @@ export function EventCards({ events, highlightId }: { events: EventCard[]; highl
                   <div className="display-num mt-4 text-[22px] font-medium tabular-nums tracking-[-0.02em]">
                     {formatMoneyHeadline(e.netSalesCents)}
                   </div>
-                  <div className={cn("mt-1 text-xs", lit ? "text-highlight-foreground/80" : "text-muted-foreground")}>
+                  <div className={cn("mt-1 text-xs", "text-muted-foreground")}>
                     {e.marginPct === null ? "Net sales" : `${formatPercent(e.marginPct)} margin`}
                   </div>
                 </Link>

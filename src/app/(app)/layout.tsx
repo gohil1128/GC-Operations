@@ -80,7 +80,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* Content top strip: brand on the left (phone), switchers on the
             right. Clear at rest, solid once content scrolls under it. */}
         <StickyHeader>
-          <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 sm:py-3 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3 lg:px-8">
             {/* The logo lives in the sidebar on web, so show it here only on mobile. */}
             <div className="flex min-w-0 items-center gap-3">
               <div className="lg:hidden">
@@ -91,7 +91,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
             {/* No tray around these: with one location the tray held only the avatar
                 and read as an empty box. Each control carries its own edge. */}
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               <LocationSwitcher active={activeLocation} options={scope.availableLocations} />
               <EventSwitcher events={events} activeEventId={activeEvent?.id ?? null} />
               {/* lg:hidden — at desktop widths the sidebar's user card is

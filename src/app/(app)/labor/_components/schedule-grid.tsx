@@ -120,7 +120,7 @@ export function ScheduleGrid({
                     <td key={d} className="p-1 align-top">
                       <div className="flex flex-col gap-1">
                         {cellShifts.map((s) => (
-                          <div key={s.id} className="group relative rounded border bg-secondary/50 px-1.5 py-1">
+                          <div key={s.id} className="group relative rounded border bg-secondary/50 px-2 py-1">
                             <div className="font-medium num">{timeInZone(s.start, timezone)}–{timeInZone(s.end, timezone)}</div>
                             <div className="text-2xs text-muted-foreground">{(s.scheduledMinutes / 60).toFixed(1)}h · {s.position}</div>
                             {s.actualMinutes !== null && (
@@ -144,7 +144,7 @@ export function ScheduleGrid({
                         ))}
                         <button
                           onClick={() => setOpen({ day: d, employeeId: emp.id })}
-                          className="flex items-center justify-center rounded border border-dashed text-muted-foreground hover:bg-secondary/50 px-1.5 py-1 text-2xs"
+                          className="flex items-center justify-center rounded border border-dashed text-muted-foreground hover:bg-secondary/50 px-2 py-1 text-2xs"
                           aria-label="Add shift"
                         >
                           <Plus className="h-3 w-3" />
@@ -195,7 +195,7 @@ export function ScheduleGrid({
               }}
               className="grid gap-3"
             >
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 <Label>Employee</Label>
                 <Select name="employeeId" defaultValue={open.employeeId}>
                   <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
@@ -204,13 +204,13 @@ export function ScheduleGrid({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 <Label htmlFor="position">Position</Label>
                 <Input id="position" name="position" defaultValue={employees.find((e) => e.id === open.employeeId)?.position ?? ""} required />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="grid gap-1.5"><Label htmlFor="startTime">Start</Label><Input id="startTime" name="startTime" type="time" defaultValue="09:00" required /></div>
-                <div className="grid gap-1.5"><Label htmlFor="endTime">End</Label><Input id="endTime" name="endTime" type="time" defaultValue="17:00" required /></div>
+                <div className="grid gap-2"><Label htmlFor="startTime">Start</Label><Input id="startTime" name="startTime" type="time" defaultValue="09:00" required /></div>
+                <div className="grid gap-2"><Label htmlFor="endTime">End</Label><Input id="endTime" name="endTime" type="time" defaultValue="17:00" required /></div>
               </div>
               <DialogFooter>
                 <Button type="button" variant="ghost" onClick={() => setOpen(null)}>Cancel</Button>

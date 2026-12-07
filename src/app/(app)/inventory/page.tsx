@@ -88,7 +88,7 @@ export default async function InventoryPage() {
                       {low ? <Badge variant="danger">Low</Badge> : <Badge variant="muted">OK</Badge>}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-0.5">
+                      <div className="flex items-center gap-1">
                         <EditIngredientButton
                           ingredient={{
                             id: i.id,
@@ -141,7 +141,7 @@ export default async function InventoryPage() {
                     <>
                       {low ? <Badge variant="danger">Low</Badge> : <Badge variant="muted">OK</Badge>}
                       {i.sku && <Badge variant="muted">{i.sku}</Badge>}
-                      <span className="ml-auto flex items-center gap-0.5">
+                      <span className="ml-auto flex items-center gap-1">
                         <EditIngredientButton
                           ingredient={{
                             id: i.id,

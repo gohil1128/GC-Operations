@@ -32,7 +32,7 @@ export function JoinRequests({ requests }: { requests: JoinRequest[] }) {
       <h2 id="join-h" className="text-sm font-semibold">
         {requests.length === 1 ? "1 person is waiting to join" : `${requests.length} people are waiting to join`}
       </h2>
-      <p className="mt-0.5 text-xs opacity-90">They signed in with Google and can see nothing until you approve them.</p>
+      <p className="mt-1 text-xs opacity-90">They signed in with Google and can see nothing until you approve them.</p>
       <ul className="mt-3 grid gap-2">
         {requests.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-warning-border bg-card/70 p-3 text-foreground">

@@ -83,7 +83,7 @@ export default async function UsersPage() {
                   <TableCell>
                     <Badge variant={ROLE_BADGE[u.role]}>{ROLE_LABELS[u.role]}</Badge>
                     {u.mustChangePassword && (
-                      <Badge variant="muted" className="ml-1.5 text-2xs">Temp password</Badge>
+                      <Badge variant="muted" className="ml-2 text-2xs">Temp password</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{u.locations.map((l) => l.location.name).join(", ") || "—"}</TableCell>

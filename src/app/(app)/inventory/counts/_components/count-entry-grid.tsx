@@ -84,7 +84,7 @@ export function CountEntryGrid({ ingredients }: { ingredients: Item[] }) {
           </TableBody>
         </Table>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="notes">Notes (optional)</Label>
         <Textarea id="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>

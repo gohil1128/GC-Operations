@@ -32,7 +32,7 @@ export function KpiCard({
         <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
       </div>
       <div className={cn("text-[1.75rem] font-semibold num leading-none tracking-tight", toneClasses)}>{value}</div>
-      <div className="flex items-center justify-between pt-0.5">
+      <div className="flex items-center justify-between pt-1">
         {delta ? <span className="text-xs text-muted-foreground">{delta}</span> : <span />}
         {hint && <span className="text-2xs text-muted-foreground">{hint}</span>}
       </div>
