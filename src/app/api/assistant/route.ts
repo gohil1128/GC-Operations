@@ -22,7 +22,7 @@ import { assistantConfigured, assistantProvider, ProviderError, runTurn } from "
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-const MAX_STEPS = 6;
+const MAX_STEPS = 10;
 const MAX_MESSAGES = 80;
 
 function systemPrompt(name: string, business: string, location: string, today: string, role: string) {
@@ -33,7 +33,9 @@ You can look things up and prepare changes with your tools. Rules:
 - A write tool only prepares a change. The person confirms it in the app with a button. After preparing one, say in one short line what you prepared and that it needs their confirmation. Never say it is done.
 - If something they ask for is missing information (a supplier, an amount, a date), ask for it in one short question instead of guessing.
 - If they ask for something no tool can do, say so plainly and tell them where in the app to do it.
-- Keep replies short: a sentence or two, or a short list. Plain text, no headings.`;
+- For any question about the business's data (sales by item or event, premix, invoices, spending, cash, inventory, labour, expenses, profit), use query_data — every table in the app is there. Filter, group and total with it rather than adding numbers up yourself, and quote the totals it returns.
+- When asked for a report, a file, a download or an analysis to keep, look the data up first, then call create_report with your written analysis and the tables. The person gets a download button.
+- Keep chat replies short: a sentence or two, or a short list. You may use **bold** and "- " bullet lists; no tables or headings.`;
 }
 
 export async function POST(req: NextRequest) {
@@ -53,6 +55,7 @@ export async function POST(req: NextRequest) {
   const tools = toolsFor(scope);
 
   const pending: NonNullable<ToolOutcome["pending"]>[] = [];
+  const files: NonNullable<ToolOutcome["files"]> = [];
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, calls: 0 };
   let stop: string | null = null;
   let model = "";
@@ -80,6 +83,7 @@ export async function POST(req: NextRequest) {
       for (const c of calls) {
         const out = await runTool(c.name, c.input, scope);
         if (out.pending) pending.push(out.pending);
+        if (out.files) files.push(...out.files);
         results.push({ type: "tool_result", tool_use_id: c.id, content: out.content, ...(out.isError ? { is_error: true } : {}) });
       }
       messages.push({ role: "user", content: results });
@@ -96,5 +100,5 @@ export async function POST(req: NextRequest) {
   // What each turn used, so the real monthly cost can be read off the audit log.
   await writeAudit({ businessId: scope.businessId, userId: scope.userId, action: "assistant.turn", entityType: "Assistant", diff: { provider: assistantProvider(), model, ...usage, stop } }).catch(() => {});
 
-  return NextResponse.json({ messages, pending, stop, usage });
+  return NextResponse.json({ messages, pending, files, stop, usage });
 }

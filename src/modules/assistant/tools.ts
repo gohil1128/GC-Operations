@@ -7,6 +7,8 @@ import { businessDayFromIso, isoFromBusinessDay } from "@/lib/date";
 import { formatMoney } from "@/lib/money";
 import { pnlByEvent } from "@/modules/reports/queries";
 import { seal, type PendingAction } from "./signing";
+import { DATASET_GUIDE, DATASET_KEYS, readDataset, renderReport, type ReportFile, type ReportSection } from "./datasets";
+import { todayIsoIn } from "@/lib/date";
 
 /*
   What the in-app assistant can do, and nothing more.
@@ -19,11 +21,25 @@ import { seal, type PendingAction } from "./signing";
 */
 
 type Tool = Anthropic.Beta.BetaTool;
-export type ToolOutcome = { content: string; isError?: boolean; pending?: { token: string; summary: string; kind: PendingAction["kind"] } };
+export type ToolOutcome = { content: string; isError?: boolean; pending?: { token: string; summary: string; kind: PendingAction["kind"] }; files?: ReportFile[] };
 
 const ISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a YYYY-MM-DD date");
 const money = z.number().finite().min(0).max(1_000_000);
 const cents = (d: number) => Math.round(d * 100);
+const QUERY = z.object({
+  dataset: z.string().min(1), from: ISO.optional(), to: ISO.optional(), event: z.string().max(100).optional(),
+  search: z.string().max(100).optional(), group_by: z.string().max(40).optional(), sort_by: z.string().max(40).optional(),
+});
+
+const QUERY_PROPS = {
+          dataset: { type: "string", enum: DATASET_KEYS, description: "Which data. One of:\n" + DATASET_GUIDE },
+          from: { type: "string", description: "First day, YYYY-MM-DD (optional)" },
+          to: { type: "string", description: "Last day, YYYY-MM-DD (optional)" },
+          event: { type: "string", description: "Part of an event name to keep only that event's rows; for event-summary, the event id (optional)" },
+          search: { type: "string", description: "Text that must appear in the row, e.g. an item, supplier or category (optional)" },
+          group_by: { type: "string", description: "A column name to group and total by, or \"month\" (optional)" },
+          sort_by: { type: "string", description: "Column to sort by, largest first (optional)" },
+        } as const;
 
 const DEFS: { tool: Tool; allowed: (s: Scope) => boolean }[] = [
   {
@@ -85,6 +101,40 @@ const DEFS: { tool: Tool; allowed: (s: Scope) => boolean }[] = [
       name: "list_employees",
       description: "Staff on the schedule: id, name, position, hourly wage and whether active.",
       input_schema: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    allowed: (s) => can(s.role, "exports"),
+    tool: {
+      name: "query_data",
+      description: "Look up any data in the app — item and premix sales, daily sales, invoices and their lines, supplier spend, expenses, cash closes and payouts, inventory, counts, variance, recipes, labour, employees, events, equipment, P&L — filtered by date, event or text, optionally grouped and totalled. Returns totals over every matching row plus the first rows. Use it for any data question before answering.",
+      input_schema: {
+        type: "object",
+        properties: { ...QUERY_PROPS, limit: { type: "integer", description: "How many rows to return, 1-200 (default 50). Totals always cover every row." } },
+        required: ["dataset"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    allowed: (s) => can(s.role, "exports"),
+    tool: {
+      name: "create_report",
+      description: "Make a downloadable data-analysis report when the person asks for a report, a file or a download: a printable page (saves as PDF) and a CSV. Give it a title, your written analysis (findings, trends, totals, comparisons, recommendations), and one or more tables, each a query on a dataset. Look the data up with query_data first so the analysis is right.",
+      input_schema: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          summary: { type: "string", description: "Your analysis in plain text: key numbers, what changed, what stands out, suggestions. A few short paragraphs or bullet lines." },
+          sections: {
+            type: "array",
+            description: "1 to 6 tables",
+            items: { type: "object", properties: { heading: { type: "string" }, ...QUERY_PROPS }, required: ["heading", "dataset"], additionalProperties: false },
+          },
+        },
+        required: ["title", "summary", "sections"],
+        additionalProperties: false,
+      },
     },
   },
   // ── writes: each returns a change for the person to confirm ──
@@ -195,6 +245,29 @@ export async function runTool(name: string, input: unknown, scope: Scope): Promi
   if (!def || !def.allowed(scope)) return { content: `The tool ${name} is not available to this person.`, isError: true };
   try {
     switch (name) {
+      case "query_data": {
+        const p = QUERY.extend({ limit: z.number().int().min(1).max(200).optional() }).parse(input);
+        const t = await readDataset(scope, p);
+        const limit = p.limit ?? 50;
+        return {
+          content: json({
+            dataset: p.dataset, columns: t.columns, matching_rows: t.rows.length, totals: t.totals,
+            rows: t.rows.slice(0, limit), ...(t.rows.length > limit ? { note: `Showing ${limit} of ${t.rows.length}; totals cover all.` } : {}),
+          }),
+        };
+      }
+      case "create_report": {
+        const p = z.object({ title: z.string().min(1).max(120), summary: z.string().max(8000), sections: z.array(QUERY.extend({ heading: z.string().min(1).max(120) })).min(1).max(6) }).parse(input);
+        const business = await prisma.business.findUnique({ where: { id: scope.businessId }, select: { name: true, timezone: true } });
+        const today = todayIsoIn(business?.timezone ?? "UTC");
+        const sections: { s: ReportSection; t: Awaited<ReturnType<typeof readDataset>> }[] = [];
+        for (const s of p.sections) sections.push({ s, t: await readDataset(scope, s) });
+        const files = renderReport({ title: p.title, summary: p.summary, business: business?.name ?? "", today, sections });
+        return {
+          content: `Report "${p.title}" is ready to download in the app (${sections.map(({ s, t }) => `${s.heading}: ${t.rows.length} rows`).join("; ")}). Tell the person in one line; do not repeat the whole report.`,
+          files,
+        };
+      }
       case "get_profit_and_loss": {
         const cols = await pnlByEvent(scope.businessId, scope.locationId);
         return {

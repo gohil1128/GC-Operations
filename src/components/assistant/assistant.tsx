@@ -3,7 +3,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Check, Copy, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowUp, Check, Copy, Download, FileText, Loader2, Sparkles, SquarePen, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /*
@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 type Block = { type: string; text?: string; [k: string]: unknown };
 type Msg = { role: "user" | "assistant"; content: string | Block[] };
 type Pending = { token: string; summary: string; kind: string };
+type FileOut = { name: string; mime: string; data: string };
+type Report = { files: FileOut[]; after: number };
 type CardState = Pending & { status: "waiting" | "running" | "done" | "failed" | "dismissed"; message?: string; href?: string; secret?: string; after: number };
 
 const STORE = "assistant:v1";
@@ -50,17 +52,19 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
   const [messages, setMessages] = React.useState<Msg[]>([]);
   const [cards, setCards] = React.useState<CardState[]>([]);
   const [notes, setNotes] = React.useState<string[]>([]);
+  const [reports, setReports] = React.useState<Report[]>([]);
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const endRef = React.useRef<HTMLDivElement>(null);
+  const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const [mounted, setMounted] = React.useState(false);
 
   React.useEffect(() => {
     setMounted(true);
     try {
       const s = JSON.parse(sessionStorage.getItem(STORE) ?? "null");
-      if (s) { setMessages(s.messages ?? []); setCards(s.cards ?? []); setNotes(s.notes ?? []); }
+      if (s) { setMessages(s.messages ?? []); setCards(s.cards ?? []); setNotes(s.notes ?? []); setReports(s.reports ?? []); }
     } catch { /* a fresh chat */ }
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -69,9 +73,18 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
   }, [onClose]);
   React.useEffect(() => {
-    try { sessionStorage.setItem(STORE, JSON.stringify({ messages, cards, notes })); } catch { /* storage full or blocked */ }
+    try { sessionStorage.setItem(STORE, JSON.stringify({ messages, cards, notes, reports })); }
+    catch { try { sessionStorage.setItem(STORE, JSON.stringify({ messages, cards, notes })); } catch { /* storage full or blocked */ } }
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, cards, notes]);
+  }, [messages, cards, notes, reports]);
+
+  // The box grows with what is typed, up to its max height, like a chat app.
+  React.useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [input]);
 
   const send = async () => {
     const text = input.trim();
@@ -92,6 +105,9 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
       setMessages(data.messages);
       if (Array.isArray(data.pending) && data.pending.length) {
         setCards((c) => [...c, ...data.pending.map((p: Pending) => ({ ...p, status: "waiting" as const, after: data.messages.length }))]);
+      }
+      if (Array.isArray(data.files) && data.files.length) {
+        setReports((r) => [...r, { files: data.files, after: data.messages.length }]);
       }
       if (data.stop === "refusal") setError("The assistant declined that one.");
     } catch (e) {
@@ -123,10 +139,10 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     setCards((cs) => cs.map((c) => (c.token === token ? { ...c, status: "dismissed" } : c)));
     setNotes((n) => [...n, `Not confirmed (cancelled by the user): ${card?.summary ?? ""}`]);
   };
-  const reset = () => { setMessages([]); setCards([]); setNotes([]); setError(null); };
+  const reset = () => { setMessages([]); setCards([]); setNotes([]); setReports([]); setError(null); };
 
   // What to show: the person's words and the assistant's replies, with each
-  // prepared change placed after the reply that prepared it.
+  // prepared change or report placed after the reply that made it.
   const rows: React.ReactNode[] = [];
   messages.forEach((m, i) => {
     const t = textOf(m);
@@ -134,78 +150,171 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
       const parts = m.role === "user" ? t.split("\n").filter((l) => !l.startsWith(APP_NOTE)).join("\n").trim() : t;
       if (parts) {
         rows.push(
-          <div key={`m${i}`} className={cn("max-w-[85%] whitespace-pre-wrap rounded-3xl px-4 py-3 text-[15px] leading-snug", m.role === "user" ? "self-end bg-foreground text-background" : "self-start bg-elevated shadow-depth-1")}>
-            {parts}
-          </div>,
+          m.role === "user" ? (
+            <div key={`m${i}`} className="max-w-[85%] self-end whitespace-pre-wrap rounded-3xl bg-muted px-4 py-3 text-[15px] leading-relaxed">
+              {parts}
+            </div>
+          ) : (
+            <div key={`m${i}`} className="self-stretch text-[15px] leading-relaxed">
+              <Rich text={parts} />
+            </div>
+          ),
         );
       }
     }
     for (const c of cards.filter((c) => c.after === i + 1)) rows.push(<Card key={c.token} c={c} onConfirm={confirm} onDismiss={dismiss} />);
+    reports.forEach((r, j) => { if (r.after === i + 1) rows.push(<ReportCard key={`r${j}`} r={r} />); });
   });
+  const empty = rows.length === 0;
+
+  const composer = (
+    <form
+      onSubmit={(e) => { e.preventDefault(); void send(); }}
+      className="flex items-end gap-2 rounded-3xl bg-elevated p-3 shadow-depth-2"
+    >
+      <textarea
+        ref={inputRef}
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
+        rows={1}
+        placeholder={empty ? "Ask about your sales, stock or staff" : "Reply…"}
+        aria-label="Message the assistant"
+        className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"
+      />
+      <button
+        type="submit"
+        disabled={busy || !input.trim()}
+        aria-label="Send"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-highlight text-highlight-foreground transition-opacity disabled:opacity-30"
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
+      </button>
+    </form>
+  );
 
   if (!mounted) return null;
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Assistant" className="fixed inset-0 z-[90] flex flex-col bg-background">
-      <div className="flex items-center gap-2 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+12px)]">
-        <Sparkles className="h-5 w-5 text-foreground" aria-hidden />
-        <h2 className="flex-1 font-display text-xl font-bold">Assistant</h2>
-        {messages.length > 0 && (
-          <button type="button" onClick={reset} aria-label="Start a new chat" className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted">
-            <RotateCcw className="h-4 w-4" />
-          </button>
-        )}
+      <header className="flex items-center gap-2 px-2 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] lg:px-4">
         <button type="button" onClick={onClose} aria-label="Close the assistant" className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted">
           <X className="h-5 w-5" />
         </button>
-      </div>
+        <h2 className="flex-1 text-center text-[15px] font-semibold">Assistant</h2>
+        <button
+          type="button" onClick={reset} aria-label="Start a new chat" disabled={empty}
+          className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted disabled:invisible"
+        >
+          <SquarePen className="h-[18px] w-[18px]" />
+        </button>
+      </header>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-        {rows.length === 0 ? (
-          <div className="mx-auto mt-12 max-w-sm text-center text-sm text-muted-foreground">
-            <p>Ask about sales and profit, or have it prepare an invoice, a sales day, a staff member or a team login.</p>
-            <p className="mt-2">Nothing is changed until you tap Confirm.</p>
-            <div className="mt-6 flex flex-col gap-2">
-              {["How did last weekend's events do?", "Add a $240 invoice from Walmart for today", "Add Priya as a barista at $17/hr"].map((s) => (
-                <button key={s} type="button" onClick={() => setInput(s)} className="rounded-full bg-muted/60 px-4 py-3 text-left text-[14px] text-foreground hover:bg-muted">
+      {empty ? (
+        <div className="flex flex-1 flex-col justify-center overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+          <div className="mx-auto w-full max-w-2xl">
+            <div className="mb-8 flex items-center justify-center gap-3">
+              <Sparkles className="h-7 w-7 text-brand-ink" aria-hidden />
+              <h3 className="font-display text-[28px] font-semibold leading-tight">What can I help with?</h3>
+            </div>
+            {composer}
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s} type="button" onClick={() => { setInput(s); inputRef.current?.focus(); }}
+                  className="rounded-full bg-card px-4 py-2 text-[13px] text-muted-foreground shadow-depth-1 hover:text-foreground"
+                >
                   {s}
                 </button>
               ))}
             </div>
+            <p className="mt-8 text-center text-xs text-muted-foreground">Nothing is changed until you tap Confirm.</p>
           </div>
-        ) : (
-          <div className="flex flex-col gap-3 pt-2">{rows}</div>
-        )}
-        {busy && <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Thinking…</div>}
-        {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-        <div ref={endRef} />
-      </div>
-
-      <form
-        onSubmit={(e) => { e.preventDefault(); void send(); }}
-        className="flex items-end gap-2 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-2"
-      >
-        <textarea
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
-          rows={1}
-          placeholder="Ask or tell it what to do"
-          aria-label="Message the assistant"
-          className="max-h-32 min-h-12 flex-1 resize-none rounded-3xl border-0 bg-muted/60 px-4 py-3 text-[15px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-        />
-        <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-highlight text-highlight-foreground disabled:opacity-40">
-          <ArrowUp className="h-5 w-5" />
-        </button>
-      </form>
+        </div>
+      ) : (
+        <>
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4">
+            <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 pb-8 pt-4">
+              {rows}
+              {busy && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Sparkles className="h-4 w-4 animate-pulse text-brand-ink" aria-hidden /> Thinking…
+                </div>
+              )}
+              {error && <p className="text-sm text-destructive">{error}</p>}
+              <div ref={endRef} />
+            </div>
+          </div>
+          <div className="px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-2">
+            <div className="mx-auto w-full max-w-2xl">{composer}</div>
+            <p className="mx-auto mt-2 max-w-2xl text-center text-2xs text-muted-foreground">The assistant can make mistakes. Check the numbers that matter.</p>
+          </div>
+        </>
+      )}
     </div>,
     document.body,
+  );
+}
+
+const SUGGESTIONS = ["Premix sold at the last event", "Report of last month's sales by item", "Add a $240 Walmart invoice for today"];
+
+/*
+  Light formatting for replies: paragraphs, bullet and numbered lists,
+  **bold** and `code`. Built as elements, never as HTML, so nothing the model
+  writes can inject markup.
+*/
+function Rich({ text }: { text: string }) {
+  const blocks: React.ReactNode[] = [];
+  const lines = text.replace(/\r/g, "").split("\n");
+  let list: { ordered: boolean; items: string[] } | null = null;
+  let para: string[] = [];
+  const flushPara = () => {
+    if (para.length) blocks.push(<p key={blocks.length}>{inline(para.join("\n"))}</p>);
+    para = [];
+  };
+  const flushList = () => {
+    if (!list) return;
+    const Tag = list.ordered ? "ol" : "ul";
+    blocks.push(
+      <Tag key={blocks.length} className={cn("space-y-1 pl-6", list.ordered ? "list-decimal" : "list-disc")}>
+        {list.items.map((it, k) => <li key={k} className="pl-1">{inline(it)}</li>)}
+      </Tag>,
+    );
+    list = null;
+  };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
+    const num = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (bullet || num) {
+      flushPara();
+      const ordered = Boolean(num);
+      if (!list || list.ordered !== ordered) { flushList(); list = { ordered, items: [] }; }
+      list.items.push((bullet ?? num)![1]);
+    } else if (!line.trim()) {
+      flushPara(); flushList();
+    } else {
+      flushList();
+      const h = /^#{1,6}\s+(.*)$/.exec(line);
+      if (h) { flushPara(); blocks.push(<p key={blocks.length} className="font-semibold">{inline(h[1])}</p>); }
+      else para.push(line);
+    }
+  }
+  flushPara(); flushList();
+  return <div className="space-y-3 whitespace-pre-wrap">{blocks}</div>;
+}
+
+function inline(s: string): React.ReactNode[] {
+  return s.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean).map((part, k) =>
+    part.startsWith("**") && part.endsWith("**") ? <strong key={k} className="font-semibold">{part.slice(2, -2)}</strong>
+    : part.startsWith("`") && part.endsWith("`") ? <code key={k} className="rounded-md bg-muted px-1 font-mono text-[13px]">{part.slice(1, -1)}</code>
+    : part,
   );
 }
 
 function Card({ c, onConfirm, onDismiss }: { c: CardState; onConfirm: (t: string) => void; onDismiss: (t: string) => void }) {
   const [copied, setCopied] = React.useState(false);
   return (
-    <div className="self-stretch rounded-3xl bg-elevated p-4 shadow-depth-1">
+    <div className="self-stretch rounded-3xl bg-card p-4 shadow-depth-1">
       <div className="text-[11px] font-medium tracking-[0.04em] text-muted-foreground">{c.status === "done" ? "Done" : c.status === "dismissed" ? "Cancelled" : c.status === "failed" ? "Not done" : "Needs your confirmation"}</div>
       <div className="mt-1 text-[15px] font-medium leading-snug">{c.summary}</div>
       {c.message && <p className={cn("mt-2 text-sm", c.status === "failed" ? "text-destructive" : "text-muted-foreground")}>{c.message}</p>}
@@ -225,6 +334,60 @@ function Card({ c, onConfirm, onDismiss }: { c: CardState; onConfirm: (t: string
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+// A report comes back as a printable page and a CSV. The page opens in a new
+// tab (where it can be printed or saved as PDF); either can be saved as a file.
+// On a phone the file goes to the share sheet, which is where Save to Files is.
+async function saveFile(f: FileOut) {
+  const file = new File([f.data], f.name, { type: f.mime });
+  const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  try {
+    if (touch && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: f.name }); return; }
+  } catch (e) {
+    if ((e as Error).name === "AbortError") return;
+  }
+  const url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement("a"), { href: url, download: f.name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function openPage(f: FileOut) {
+  const url = URL.createObjectURL(new Blob([f.data], { type: "text/html" }));
+  window.open(url, "_blank", "noopener");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function ReportCard({ r }: { r: Report }) {
+  const page = r.files.find((f) => f.mime === "text/html");
+  const csv = r.files.find((f) => f.mime === "text/csv");
+  const title = page?.name.replace(/-\d{4}-\d{2}-\d{2}\.html$/, "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) ?? "Report";
+  return (
+    <div className="self-stretch rounded-3xl bg-card p-4 shadow-depth-1">
+      <div className="text-[11px] font-medium tracking-[0.04em] text-muted-foreground">Report ready</div>
+      <div className="mt-1 text-[15px] font-medium leading-snug">{title}</div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {page && (
+          <button type="button" onClick={() => openPage(page)} className="inline-flex h-11 items-center gap-2 rounded-full bg-highlight px-4 text-sm font-semibold text-highlight-foreground">
+            <FileText className="h-4 w-4" /> Open report
+          </button>
+        )}
+        {page && (
+          <button type="button" onClick={() => void saveFile(page)} className="inline-flex h-11 items-center gap-2 rounded-full bg-muted/60 px-4 text-sm font-medium hover:bg-muted">
+            <Download className="h-4 w-4" /> Save page
+          </button>
+        )}
+        {csv && (
+          <button type="button" onClick={() => void saveFile(csv)} className="inline-flex h-11 items-center gap-2 rounded-full bg-muted/60 px-4 text-sm font-medium hover:bg-muted">
+            <Download className="h-4 w-4" /> CSV
+          </button>
+        )}
+      </div>
     </div>
   );
 }
