@@ -10,7 +10,7 @@ import Anthropic from "@anthropic-ai/sdk";
     ASSISTANT_PROVIDER=openai-compatible
     ASSISTANT_BASE_URL=https://api.groq.com/openai/v1
     ASSISTANT_API_KEY=...
-    ASSISTANT_MODEL=llama-3.3-70b-versatile
+    ASSISTANT_MODEL=openai/gpt-oss-120b
 
   The conversation is kept in one shape (Anthropic's content blocks) whatever
   answers it, and translated on the way to and from the other service, so the

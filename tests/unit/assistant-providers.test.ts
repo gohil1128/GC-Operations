@@ -22,7 +22,7 @@ describe("assistant provider choice", () => {
     delete process.env.ASSISTANT_MODEL;
     expect(assistantProvider()).toBe("openai-compatible");
     expect(assistantConfigured()).toBe(false);
-    process.env.ASSISTANT_MODEL = "llama-3.3-70b-versatile";
+    process.env.ASSISTANT_MODEL = "openai/gpt-oss-120b";
     expect(assistantConfigured()).toBe(true);
   });
 });

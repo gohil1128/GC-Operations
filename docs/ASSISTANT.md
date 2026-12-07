@@ -25,7 +25,7 @@ this is set.
 | `ASSISTANT_PROVIDER` | `openai-compatible` |
 | `ASSISTANT_BASE_URL` | `https://api.groq.com/openai/v1` |
 | `ASSISTANT_API_KEY` | key from console.groq.com → API Keys |
-| `ASSISTANT_MODEL` | `llama-3.3-70b-versatile` (or `openai/gpt-oss-120b`) |
+| `ASSISTANT_MODEL` | `openai/gpt-oss-120b` (check console.groq.com → Models if it is ever retired) |
 
 Groq's free plan has per-minute and per-day request limits that are far above
 what three people will use. When a limit is hit the assistant says so and you
