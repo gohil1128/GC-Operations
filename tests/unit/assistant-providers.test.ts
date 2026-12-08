@@ -84,3 +84,15 @@ describe("free-plan limits", () => {
     expect(tools[1].content).toBe(big);
   });
 });
+
+describe("Claude model setting", () => {
+  it("is Haiku 5.5 unless Sonnet is asked for", async () => {
+    const { claudeModel } = await import("@/modules/assistant/providers");
+    delete process.env.ASSISTANT_CLAUDE_MODEL;
+    expect(claudeModel()).toBe("claude-haiku-5-5");
+    process.env.ASSISTANT_CLAUDE_MODEL = "Sonnet";
+    expect(claudeModel()).toBe("claude-sonnet-5-5");
+    process.env.ASSISTANT_CLAUDE_MODEL = "something-else";
+    expect(claudeModel()).toBe("claude-haiku-5-5");
+  });
+});

@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUp, Check, Copy, Download, FileText, Loader2, Sparkles, SquarePen, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { readTurn } from "@/modules/assistant/stream";
 
 /*
   The in-app assistant: a chat that can look things up and prepare changes.
 
   The conversation lives in this tab (sessionStorage) and is sent whole each
-  turn. Anything that would change data comes back as a card; nothing happens
+  turn. The answer streams back word by word, with a line saying what it is
+  looking up while it works. Anything that would change data comes back as a card; nothing happens
   until the person taps Confirm, which runs the change as them.
 */
 
@@ -56,6 +58,9 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // The answer as it is written, and what it is doing meanwhile; both clear when the turn ends.
+  const [draft, setDraft] = React.useState("");
+  const [status, setStatus] = React.useState<string | null>(null);
   const endRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const [mounted, setMounted] = React.useState(false);
@@ -77,6 +82,10 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     catch { try { sessionStorage.setItem(STORE, JSON.stringify({ messages, cards, notes })); } catch { /* storage full or blocked */ } }
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, cards, notes, reports]);
+
+  React.useEffect(() => {
+    if (busy) endRef.current?.scrollIntoView({ block: "end" });
+  }, [busy, draft, status]);
 
   // The box grows with what is typed, up to its max height, like a chat app.
   React.useEffect(() => {
@@ -100,15 +109,21 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     setError(null);
     try {
       const res = await fetch("/api/assistant", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: next }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "The assistant could not answer just now.");
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "The assistant could not answer just now.");
+      }
+      const data = await readTurn<Msg>(res.body, {
+        text: (t) => { setDraft((d) => d + t); setStatus(null); },
+        status: (t) => setStatus(t),
+        step: () => setDraft((d) => (d && !d.endsWith("\n\n") ? `${d}\n\n` : d)),
+      });
+      const after = data.messages.length;
+      const pending = data.pending ?? [];
+      const files = data.files ?? [];
       setMessages(data.messages);
-      if (Array.isArray(data.pending) && data.pending.length) {
-        setCards((c) => [...c, ...data.pending.map((p: Pending) => ({ ...p, status: "waiting" as const, after: data.messages.length }))]);
-      }
-      if (Array.isArray(data.files) && data.files.length) {
-        setReports((r) => [...r, { files: data.files, after: data.messages.length }]);
-      }
+      if (pending.length) setCards((c) => [...c, ...pending.map((p) => ({ ...p, status: "waiting" as const, after }))]);
+      if (files.length) setReports((r) => [...r, { files, after }]);
       if (data.stop === "refusal") setError("The assistant declined that one.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -117,6 +132,8 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
       setInput(text);
     } finally {
       setBusy(false);
+      setDraft("");
+      setStatus(null);
     }
   };
 
@@ -220,9 +237,14 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 pb-8 pt-4">
             {rows}
-            {busy && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Sparkles className="h-4 w-4 animate-pulse text-brand-ink" aria-hidden /> Thinking…
+            {busy && draft && (
+              <div className="self-stretch text-[15px] leading-relaxed">
+                <Rich text={draft} />
+              </div>
+            )}
+            {busy && (!draft || status) && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
+                <Sparkles className="h-4 w-4 animate-pulse text-brand-ink" aria-hidden /> {status ?? "Thinking…"}
               </div>
             )}
             {error && <p className="text-sm text-destructive">{error}</p>}

@@ -3,7 +3,9 @@ import Anthropic from "@anthropic-ai/sdk";
 /*
   Which model answers the assistant.
 
-  Default: Claude Sonnet 5.5 through the Anthropic API (ANTHROPIC_API_KEY).
+  Default: Claude through the Anthropic API (ANTHROPIC_API_KEY) — Haiku 5.5,
+  the fastest, unless ASSISTANT_CLAUDE_MODEL=sonnet picks Sonnet 5.5 (slower,
+  more careful).
   Optional: any OpenAI-compatible chat-completions service — Groq's free plan,
   OpenRouter, Gemini's compatible endpoint, a self-hosted model — chosen with
 
@@ -28,7 +30,16 @@ export type Turn = {
   model: string;
 };
 
-export const ANTHROPIC_MODEL = "claude-sonnet-5-5";
+export const CLAUDE_MODELS = { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5" } as const;
+
+/** The Claude model chosen with ASSISTANT_CLAUDE_MODEL ("haiku", the default, or "sonnet"). */
+export function claudeModel(): string {
+  const v = (process.env.ASSISTANT_CLAUDE_MODEL ?? "").trim().toLowerCase();
+  return v === "sonnet" || v === CLAUDE_MODELS.sonnet ? CLAUDE_MODELS.sonnet : CLAUDE_MODELS.haiku;
+}
+
+/** Text as it is written, so the chat can show the answer word by word. */
+export type OnText = (delta: string) => void;
 
 export function assistantProvider(): "anthropic" | "openai-compatible" {
   return process.env.ASSISTANT_PROVIDER === "openai-compatible" ? "openai-compatible" : "anthropic";
@@ -41,21 +52,22 @@ export function assistantConfigured(): boolean {
     : Boolean(process.env.ASSISTANT_BASE_URL && process.env.ASSISTANT_API_KEY && process.env.ASSISTANT_MODEL);
 }
 
-export async function runTurn(system: string, tools: Tool[], messages: Msg[]): Promise<Turn> {
-  return assistantProvider() === "anthropic" ? anthropicTurn(system, tools, messages) : openaiTurn(system, tools, messages);
+export async function runTurn(system: string, tools: Tool[], messages: Msg[], onText: OnText = () => {}): Promise<Turn> {
+  return assistantProvider() === "anthropic" ? anthropicTurn(system, tools, messages, onText) : openaiTurn(system, tools, messages, onText);
 }
 
 /* ── Claude ── */
 
-async function anthropicTurn(system: string, tools: Tool[], messages: Msg[]): Promise<Turn> {
+async function anthropicTurn(system: string, tools: Tool[], messages: Msg[], onText: OnText): Promise<Turn> {
   const client = new Anthropic({ timeout: 50_000, maxRetries: 1 });
-  const res = await client.beta.messages.create({
-    model: ANTHROPIC_MODEL,
+  const model = claudeModel();
+  const stream = client.beta.messages.stream({
+    model,
     max_tokens: 16000,
-    // A request the safety classifiers decline is re-run on another model
-    // inside the same call rather than failing the turn.
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    // Sonnet: a request the safety classifiers decline is re-run on another
+    // model inside the same call rather than failing the turn. Haiku has no
+    // such fallback; a decline shows as "The assistant declined that one."
+    ...(model === CLAUDE_MODELS.sonnet ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     cache_control: { type: "ephemeral" },
     // Look-up-and-fill-in work: low effort is plenty and keeps it quick.
     output_config: { effort: "low" },
@@ -63,6 +75,8 @@ async function anthropicTurn(system: string, tools: Tool[], messages: Msg[]): Pr
     tools,
     messages,
   });
+  stream.on("text", (delta) => onText(delta));
+  const res = await stream.finalMessage();
   return {
     content: res.content,
     stop: res.stop_reason,
@@ -123,7 +137,7 @@ export function toOpenAIMessages(system: string, messages: Msg[]): OAIMessage[] 
   return out;
 }
 
-async function openaiTurn(system: string, tools: Tool[], messages: Msg[]): Promise<Turn> {
+async function openaiTurn(system: string, tools: Tool[], messages: Msg[], onText: OnText): Promise<Turn> {
   const base = String(process.env.ASSISTANT_BASE_URL).replace(/\/+$/, "");
   const model = String(process.env.ASSISTANT_MODEL);
   const payload = JSON.stringify({
@@ -155,7 +169,8 @@ async function openaiTurn(system: string, tools: Tool[], messages: Msg[]): Promi
   };
   const msg = data.choices?.[0]?.message ?? {};
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
-  if (msg.content) content.push({ type: "text", text: msg.content });
+  // Not streamed: the reply shows when the step is done.
+  if (msg.content) { content.push({ type: "text", text: msg.content }); onText(msg.content); }
   for (const c of msg.tool_calls ?? []) {
     let input: Record<string, unknown> = {};
     try { input = JSON.parse(c.function.arguments || "{}"); } catch { input = {}; }
