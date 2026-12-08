@@ -3,6 +3,7 @@ import { businessDayFromIso, dayKeyInZone } from "@/lib/date";
 import { APP_CURRENCY } from "@/lib/money";
 import { applySquareToClose } from "@/modules/cash/square-close";
 import { addDaysIso, aggregateOrders, startOfDayInZone, type DayTotals } from "./aggregate";
+import { knownPremixNames } from "./premix";
 import { SquareAuthError, type SquareClient, type SquareOrder } from "./client";
 
 /*
@@ -105,6 +106,13 @@ export async function syncConnection(
       select: { id: true, startDate: true, endDate: true },
     });
     const categoryCache = new Map<string, string>();
+    const premixNames = knownPremixNames(
+      (await db.salesItem.findMany({
+        where: { locationId: conn.locationId, itemName: { startsWith: "Premix · " } },
+        distinct: ["itemName"],
+        select: { itemName: true },
+      })).map((r) => r.itemName),
+    );
 
     const single = opts.onlyDay && opts.onlyDay <= today ? opts.onlyDay : undefined;
     if (opts.onlyDay && !single) {
@@ -131,7 +139,7 @@ export async function syncConnection(
       } while (cursor);
       result.ordersRead += orders.length;
 
-      const { days, foreignCurrency } = aggregateOrders(orders, tz, APP_CURRENCY);
+      const { days, foreignCurrency } = aggregateOrders(orders, tz, APP_CURRENCY, premixNames);
       result.foreignCurrency += foreignCurrency;
 
       // Categories are a nicety: a catalog that cannot be read never stops sales landing.

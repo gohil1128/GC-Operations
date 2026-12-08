@@ -67,9 +67,12 @@ function unitPriceCents(l: SquareLineItem): number {
   return q > 0 && gross > 0 ? Math.round(gross / q) : 0;
 }
 /** The item row a line belongs to: premix lines get their own, everything else its name. */
-function rowKey(l: SquareLineItem): { name: string; premix: boolean } {
+function rowKey(l: SquareLineItem, premixNames: ReadonlySet<string>): { name: string; premix: boolean } {
   const unit = unitPriceCents(l);
-  return isPremixPrice(unit) ? { name: premixItemName(l.name, unit), premix: true } : { name: itemName(l), premix: false };
+  const named = (l.name ?? "").trim();
+  return isPremixPrice(unit) || (named && premixNames.has(named))
+    ? { name: premixItemName(l.name, unit), premix: true }
+    : { name: itemName(l), premix: false };
 }
 const qtyOf = (l: SquareLineItem) => {
   const n = Number(l.quantity ?? "0");
@@ -90,7 +93,13 @@ export type Aggregate = {
   foreignCurrency: number;
 };
 
-export function aggregateOrders(orders: SquareOrder[], timeZone: string, currency: string): Aggregate {
+export function aggregateOrders(
+  orders: SquareOrder[],
+  timeZone: string,
+  currency: string,
+  /** Item names already known to be premix (see knownPremixNames). */
+  premixNames: ReadonlySet<string> = new Set(),
+): Aggregate {
   const days = new Map<string, DayTotals>();
   let foreignCurrency = 0;
 
@@ -125,7 +134,7 @@ export function aggregateOrders(orders: SquareOrder[], timeZone: string, currenc
     for (const l of lines) {
       const tax = cents(l.total_tax_money);
       const net = cents(l.total_money) - tax;
-      const k = rowKey(l);
+      const k = rowKey(l, premixNames);
       const i = itemFor(d, k.name, k.premix);
       i.qty += qtyOf(l);
       i.netCents += net;
@@ -140,7 +149,7 @@ export function aggregateOrders(orders: SquareOrder[], timeZone: string, currenc
       for (const l of r.return_line_items ?? []) {
         const tax = cents(l.total_tax_money);
         const net = cents(l.total_money) - tax;
-        const k = rowKey(l);
+        const k = rowKey(l, premixNames);
         const i = itemFor(d, k.name, k.premix);
         i.qty -= qtyOf(l);
         i.netCents -= net;
