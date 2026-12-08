@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUp, Check, Copy, Download, FileText, Loader2, RotateCcw, Sparkles, Square, SquarePen, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { readTurn } from "@/modules/assistant/stream";
 
 /*
   The in-app assistant: a chat that can look things up and prepare changes.
 
   The conversation lives in this tab (sessionStorage) and is sent whole each
-  turn. Anything that would change data comes back as a card; nothing happens
+  turn. The answer streams back word by word, with a line saying what it is
+  looking up while it works. Anything that would change data comes back as a card; nothing happens
   until the person taps Confirm, which runs the change as them.
 */
 
@@ -75,6 +77,9 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
   const [retry, setRetry] = React.useState<string | null>(null);
   const [thinkingIdx, setThinkingIdx] = React.useState(0);
   const abortRef = React.useRef<AbortController | null>(null);
+  // The answer as it is written, and what it is doing meanwhile; both clear when the turn ends.
+  const [draft, setDraft] = React.useState("");
+  const [status, setStatus] = React.useState<string | null>(null);
   const endRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const [mounted, setMounted] = React.useState(false);
@@ -95,8 +100,12 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     try { sessionStorage.setItem(STORE, JSON.stringify({ messages, cards, notes, reports })); }
     catch { try { sessionStorage.setItem(STORE, JSON.stringify({ messages, cards, notes })); } catch { /* storage full or blocked */ } }
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, cards, notes, reports, busy]);
-  // While waiting, the line under the spark says what it is probably doing.
+  }, [messages, cards, notes, reports]);
+
+  React.useEffect(() => {
+    if (busy) endRef.current?.scrollIntoView({ block: "end" });
+  }, [busy, draft, status]);
+  // Until a status line arrives, the line under the spark changes now and then.
   React.useEffect(() => {
     if (!busy) { setThinkingIdx(0); return; }
     const t = setInterval(() => setThinkingIdx((i) => i + 1), 2400);
@@ -130,36 +139,41 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     abortRef.current = ac;
     try {
       const res = await fetch("/api/assistant", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: next }), signal: ac.signal });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "The assistant could not answer just now.");
-      const got: Msg[] = Array.isArray(data.messages) ? data.messages : next;
-      const replied = got.slice(next.length).some((m) => m.role === "assistant" && textOf(m));
-      const extras = (data.pending?.length ?? 0) + (data.files?.length ?? 0);
-      if (!replied && !extras) throw new Error("No answer came back.");
-      setMessages(got);
-      if (Array.isArray(data.pending) && data.pending.length) {
-        setCards((c) => [...c, ...data.pending.map((p: Pending) => ({ ...p, status: "waiting" as const, after: got.length }))]);
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "The assistant could not answer just now.");
       }
-      if (Array.isArray(data.files) && data.files.length) {
-        setReports((r) => [...r, { files: data.files, after: got.length }]);
-      }
+      const data = await readTurn<Msg>(res.body, {
+        text: (t) => { setDraft((d) => d + t); setStatus(null); },
+        status: (t) => setStatus(t),
+        step: () => setDraft((d) => (d && !d.endsWith("\n\n") ? `${d}\n\n` : d)),
+      });
+      const after = data.messages.length;
+      const pending = data.pending ?? [];
+      const files = data.files ?? [];
+      const replied = data.messages.slice(next.length).some((m) => m.role === "assistant" && textOf(m));
+      if (!replied && !pending.length && !files.length) throw new Error("No answer came back.");
+      setMessages(data.messages);
+      if (pending.length) setCards((c) => [...c, ...pending.map((p) => ({ ...p, status: "waiting" as const, after }))]);
+      if (files.length) setReports((r) => [...r, { files, after }]);
       if (data.stop === "refusal") setError("The assistant declined that one.");
     } catch (e) {
-      // Take the question back off the screen; it goes back in the box, and Retry sends it again.
+      // Take the question back off the screen. Stopped: it goes back in the
+      // box. Failed: the reason shows, with Retry to send it again.
       setMessages(messages);
       setNotes(notes);
-      if ((e as Error).name === "AbortError") {
-        setInput(text);
-      } else {
+      if ((e as Error).name === "AbortError") setInput(text);
+      else {
         setError(e instanceof Error ? e.message : "Something went wrong.");
         setRetry(text);
       }
     } finally {
       abortRef.current = null;
       setBusy(false);
+      setDraft("");
+      setStatus(null);
     }
   };
-  const stop = () => abortRef.current?.abort();
 
   const confirm = async (token: string) => {
     setCards((cs) => cs.map((c) => (c.token === token ? { ...c, status: "running" } : c)));
@@ -180,6 +194,7 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     setCards((cs) => cs.map((c) => (c.token === token ? { ...c, status: "dismissed" } : c)));
     setNotes((n) => [...n, `Not confirmed (cancelled by the user): ${card?.summary ?? ""}`]);
   };
+  const stop = () => abortRef.current?.abort();
   const reset = () => { abortRef.current?.abort(); setMessages([]); setCards([]); setNotes([]); setReports([]); setError(null); setRetry(null); };
 
   // What to show: the person's words and the assistant's replies, with each
@@ -196,7 +211,7 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
               {parts}
             </div>
           ) : (
-            <div key={`m${i}`} className="assistant-in self-stretch text-[15px] leading-relaxed">
+            <div key={`m${i}`} className="self-stretch text-[15px] leading-relaxed">
               <Rich text={parts} />
             </div>
           ),
@@ -276,14 +291,19 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 pb-8 pt-4">
             {rows}
-            {busy ? (
+            {busy && draft && (
+              <div className="self-stretch text-[15px] leading-relaxed">
+                <Rich text={draft} />
+              </div>
+            )}
+            {busy && (!draft || status) && (
               <div className="assistant-in flex items-center gap-3" role="status" aria-live="polite">
                 <Spark spinning />
-                <span className="assistant-shimmer text-[15px]">{THINKING[thinkingIdx % THINKING.length]}</span>
+                <span className="assistant-shimmer text-[15px]">{status ?? THINKING[thinkingIdx % THINKING.length]}</span>
               </div>
-            ) : (
-              lastIsReply && <Spark />
             )}
+            {busy && draft && !status && <Spark spinning />}
+            {!busy && lastIsReply && !error && <Spark />}
             {error && (
               <div className="assistant-in flex flex-wrap items-center gap-3 text-sm">
                 <span className="text-destructive">{error}</span>
@@ -312,7 +332,16 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
-          {empty && error && <p className="mb-2 text-center text-sm text-destructive">{error}</p>}
+          {empty && error && (
+            <div className="mb-2 flex flex-wrap items-center justify-center gap-3 text-sm">
+              <span className="text-destructive">{error}</span>
+              {retry && (
+                <button type="button" onClick={() => { setError(null); void send(retry); }} className="inline-flex h-9 items-center gap-2 rounded-full bg-muted px-4 font-medium text-foreground hover:bg-muted/70">
+                  <RotateCcw className="h-3.5 w-3.5" /> Retry
+                </button>
+              )}
+            </div>
+          )}
           {composer}
         </div>
         <p className="mx-auto mt-2 max-w-2xl text-center text-2xs text-muted-foreground">
