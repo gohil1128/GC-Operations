@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDaysIso, aggregateOrders, cents, CUSTOM_AMOUNT, startOfDayInZone } from "@/modules/square/aggregate";
+import { knownPremixNames } from "@/modules/square/premix";
 import type { SquareOrder } from "@/modules/square/client";
 
 /*
@@ -190,5 +191,31 @@ describe("refunds against tenders", () => {
     });
     const d = aggregateOrders([o], TZ, "CAD").days.get("2026-10-04")!;
     expect(d.cardCents).toBe(630);
+  });
+});
+
+describe("premix after a price change", () => {
+  const bag = (name: string | undefined, price: number, qty = 1) => ({
+    name, quantity: String(qty), base_price_money: $(price),
+    total_money: $(Math.round(price * qty * 1.05)), total_tax_money: $(Math.round(price * qty * 0.05)),
+  });
+
+  it("files $17.99 bags as premix (the Nov 26 2026 price)", () => {
+    const { days } = aggregateOrders([order({ line_items: [bag("Original Masala", 1799, 5), bag("Rose & Cardamom", 1799, 3), bag(undefined, 1799)] })], TZ, "CAD");
+    const d = [...days.values()][0];
+    expect(d.items.get("Premix · Original Masala")).toMatchObject({ qty: 5, category: "Premix" });
+    expect(d.items.get("Premix · Rose & Cardamom")).toMatchObject({ qty: 3, category: "Premix" });
+    expect(d.items.get("Premix · Open amount $17.99")).toMatchObject({ qty: 1, category: "Premix" });
+  });
+
+  it("keeps a named bag as premix at a price it has never had, once it is known", () => {
+    const known = knownPremixNames(["Premix · Original Masala", "Premix · Open amount $14.99", "Masala Chai"]);
+    expect([...known]).toEqual(["Original Masala"]);
+    const { days } = aggregateOrders([order({ line_items: [bag("Original Masala", 1999), bag("Masala Chai", 499), bag(undefined, 1999)] })], TZ, "CAD", known);
+    const d = [...days.values()][0];
+    expect(d.items.get("Premix · Original Masala")).toMatchObject({ qty: 1, category: "Premix" });
+    expect(d.items.get("Masala Chai")?.category).toBeUndefined();
+    // An open amount at a new price has no name to go by.
+    expect(d.items.has(CUSTOM_AMOUNT)).toBe(true);
   });
 });
