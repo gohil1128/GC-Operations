@@ -209,15 +209,31 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
         </button>
       </header>
 
-      {empty ? (
-        <div className="flex flex-1 flex-col justify-center overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
-          <div className="mx-auto w-full max-w-2xl">
-            <div className="mb-8 flex items-center justify-center gap-3">
-              <Sparkles className="h-7 w-7 text-brand-ink" aria-hidden />
-              <h3 className="font-display text-[28px] font-semibold leading-tight">What can I help with?</h3>
-            </div>
-            {composer}
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
+      {/* The chat (or, before the first message, the greeting) fills the screen; the box to type in sits at the
+          bottom either way, with the suggestions just above it, like a chat app. */}
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4">
+        {empty ? (
+          <div className="mx-auto flex h-full w-full max-w-2xl items-center justify-center gap-3 py-8">
+            <Sparkles className="h-7 w-7 text-brand-ink" aria-hidden />
+            <h3 className="font-display text-[28px] font-semibold leading-tight">What can I help with?</h3>
+          </div>
+        ) : (
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 pb-8 pt-4">
+            {rows}
+            {busy && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Sparkles className="h-4 w-4 animate-pulse text-brand-ink" aria-hidden /> Thinking…
+              </div>
+            )}
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <div ref={endRef} />
+          </div>
+        )}
+      </div>
+      <div className="px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-2">
+        <div className="mx-auto w-full max-w-2xl">
+          {empty && (
+            <div className="mb-4 flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s} type="button" onClick={() => void send(s)}
@@ -227,29 +243,14 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
                 </button>
               ))}
             </div>
-            <p className="mt-8 text-center text-xs text-muted-foreground">Nothing is changed until you tap Confirm.</p>
-          </div>
+          )}
+          {empty && error && <p className="mb-2 text-center text-sm text-destructive">{error}</p>}
+          {composer}
         </div>
-      ) : (
-        <>
-          <div className="flex-1 overflow-y-auto overscroll-contain px-4">
-            <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 pb-8 pt-4">
-              {rows}
-              {busy && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Sparkles className="h-4 w-4 animate-pulse text-brand-ink" aria-hidden /> Thinking…
-                </div>
-              )}
-              {error && <p className="text-sm text-destructive">{error}</p>}
-              <div ref={endRef} />
-            </div>
-          </div>
-          <div className="px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-2">
-            <div className="mx-auto w-full max-w-2xl">{composer}</div>
-            <p className="mx-auto mt-2 max-w-2xl text-center text-2xs text-muted-foreground">The assistant can make mistakes. Check the numbers that matter.</p>
-          </div>
-        </>
-      )}
+        <p className="mx-auto mt-2 max-w-2xl text-center text-2xs text-muted-foreground">
+          {empty ? "Nothing is changed until you tap Confirm." : "The assistant can make mistakes. Check the numbers that matter."}
+        </p>
+      </div>
     </div>,
     document.body,
   );
