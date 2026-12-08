@@ -62,10 +62,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const started = Date.now();
-    for (let step = 0; step < MAX_STEPS; step++) {
-      // Leave room inside the 60 s limit for a slow last step.
-      if (step > 0 && Date.now() - started > 35_000) break;
-      const turn = await runTurn(system, tools, messages);
+    const take = (turn: Awaited<ReturnType<typeof runTurn>>) => {
       usage.calls++;
       usage.input += turn.usage.input;
       usage.output += turn.usage.output;
@@ -75,6 +72,12 @@ export async function POST(req: NextRequest) {
       // Appended whole and never edited: thinking blocks must come back exactly as sent.
       messages.push({ role: "assistant", content: turn.content as Anthropic.Beta.BetaContentBlockParam[] });
       stop = turn.stop;
+    };
+    for (let step = 0; step < MAX_STEPS; step++) {
+      // Leave room inside the 60 s limit for the closing answer.
+      if (step > 0 && Date.now() - started > 30_000) break;
+      const turn = await runTurn(system, tools, messages);
+      take(turn);
 
       if (turn.stop === "pause_turn") continue;
       if (turn.stop !== "tool_use") break;
@@ -91,13 +94,23 @@ export async function POST(req: NextRequest) {
       }
       messages.push({ role: "user", content: results });
     }
+    // Out of steps or time while still looking things up: never end on a
+    // lookup with no reply. One last call, tools off, answers from what it has.
+    if (messages[messages.length - 1]?.role === "user") take(await runTurn(system, tools, messages, { answerNow: true }));
   } catch (e) {
     const status =
       e instanceof Anthropic.RateLimitError || (e instanceof ProviderError && e.status === 429) ? 429
       : e instanceof Anthropic.APIError || e instanceof ProviderError ? 502
       : 500;
     console.error("[assistant] turn failed:", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: status === 429 ? "The AI service's per-minute limit was reached. Wait a minute and send again." : "The assistant could not answer just now." }, { status });
+    // Say which setting is wrong when it is one, so the fix is obvious.
+    const code = e instanceof Anthropic.APIError || e instanceof ProviderError ? e.status : 0;
+    const error =
+      status === 429 ? "The AI service's per-minute limit was reached. Wait a minute and send again."
+      : code === 401 || code === 403 ? "The AI service rejected the API key saved in Vercel. Check the key and redeploy."
+      : code === 404 ? "The AI service does not recognise the model set in Vercel."
+      : "The assistant could not answer just now.";
+    return NextResponse.json({ error }, { status });
   }
 
   // What each turn used, so the real monthly cost can be read off the audit log.

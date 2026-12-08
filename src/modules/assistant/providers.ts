@@ -28,7 +28,9 @@ export type Turn = {
   model: string;
 };
 
+/** Sonnet unless ANTHROPIC_MODEL says otherwise (e.g. claude-haiku-5-5, cheaper and quicker). */
 export const ANTHROPIC_MODEL = "claude-sonnet-5-5";
+const anthropicModel = () => process.env.ANTHROPIC_MODEL?.trim() || ANTHROPIC_MODEL;
 
 export function assistantProvider(): "anthropic" | "openai-compatible" {
   return process.env.ASSISTANT_PROVIDER === "openai-compatible" ? "openai-compatible" : "anthropic";
@@ -41,16 +43,17 @@ export function assistantConfigured(): boolean {
     : Boolean(process.env.ASSISTANT_BASE_URL && process.env.ASSISTANT_API_KEY && process.env.ASSISTANT_MODEL);
 }
 
-export async function runTurn(system: string, tools: Tool[], messages: Msg[]): Promise<Turn> {
-  return assistantProvider() === "anthropic" ? anthropicTurn(system, tools, messages) : openaiTurn(system, tools, messages);
+/** `answerNow` forbids further tool calls, so the model has to reply with what it already has. */
+export async function runTurn(system: string, tools: Tool[], messages: Msg[], opts: { answerNow?: boolean } = {}): Promise<Turn> {
+  return assistantProvider() === "anthropic" ? anthropicTurn(system, tools, messages, opts) : openaiTurn(system, tools, messages, opts);
 }
 
 /* ── Claude ── */
 
-async function anthropicTurn(system: string, tools: Tool[], messages: Msg[]): Promise<Turn> {
+async function anthropicTurn(system: string, tools: Tool[], messages: Msg[], opts: { answerNow?: boolean }): Promise<Turn> {
   const client = new Anthropic({ timeout: 50_000, maxRetries: 1 });
   const res = await client.beta.messages.create({
-    model: ANTHROPIC_MODEL,
+    model: anthropicModel(),
     max_tokens: 16000,
     // A request the safety classifiers decline is re-run on another model
     // inside the same call rather than failing the turn.
@@ -61,6 +64,7 @@ async function anthropicTurn(system: string, tools: Tool[], messages: Msg[]): Pr
     output_config: { effort: "low" },
     system,
     tools,
+    ...(opts.answerNow ? { tool_choice: { type: "none" as const } } : {}),
     messages,
   });
   return {
@@ -123,14 +127,14 @@ export function toOpenAIMessages(system: string, messages: Msg[]): OAIMessage[] 
   return out;
 }
 
-async function openaiTurn(system: string, tools: Tool[], messages: Msg[]): Promise<Turn> {
+async function openaiTurn(system: string, tools: Tool[], messages: Msg[], opts: { answerNow?: boolean }): Promise<Turn> {
   const base = String(process.env.ASSISTANT_BASE_URL).replace(/\/+$/, "");
   const model = String(process.env.ASSISTANT_MODEL);
   const payload = JSON.stringify({
     model,
     messages: toOpenAIMessages(system, messages),
     tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })),
-    tool_choice: "auto",
+    tool_choice: opts.answerNow ? "none" : "auto",
     max_tokens: 2048,
   });
   let res: Response;

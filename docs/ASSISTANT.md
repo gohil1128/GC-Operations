@@ -11,6 +11,11 @@ Set one variable in Vercel (Project → Settings → Environment Variables):
 | --- | --- |
 | `ANTHROPIC_API_KEY` | your key from console.anthropic.com |
 
+Optional: `ANTHROPIC_MODEL` = `claude-haiku-5-5` for Claude Haiku (cheaper,
+quicker, a little less careful). Leave it unset for Sonnet. Make sure
+`ASSISTANT_PROVIDER` is deleted (or set to `anthropic`), or the free service is
+used instead.
+
 Runs at low effort with prompt caching. For three people asking a handful of
 questions a day, expect well under a few dollars a month. Every turn is logged
 to the audit log as `assistant.turn` with its token counts.

@@ -2410,3 +2410,25 @@
 #main :is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="bg-card"] {
   box-shadow: var(--depth-1);
 }
+
+/* ── Assistant: messages ease in; the waiting spark turns and breathes ── */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .assistant-in { animation: assistant-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    .assistant-spark { animation: assistant-turn 2.4s linear infinite; transform-origin: center; }
+    .assistant-ray { animation: assistant-ray 1s ease-in-out infinite; transform-box: view-box; }
+    .assistant-shimmer {
+      background: linear-gradient(90deg, hsl(var(--muted-foreground)) 0%, hsl(var(--foreground)) 50%, hsl(var(--muted-foreground)) 100%);
+      background-size: 200% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: assistant-shimmer 1.8s linear infinite;
+    }
+  }
+  .assistant-shimmer { color: hsl(var(--muted-foreground)); }
+  @keyframes assistant-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes assistant-turn { to { transform: rotate(360deg); } }
+  @keyframes assistant-ray { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+  @keyframes assistant-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+}
