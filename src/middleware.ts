@@ -28,6 +28,10 @@ const PUBLIC_EXACT = new Set([
   // The Approve / Decline buttons on a push notification. A service worker may
   // have no session; the signed, expiring ticket in the body is the credential.
   "/api/push/decision",
+  // God's Chai Hub. It has no session here: a signed, one-minute pass is the
+  // credential, and both refuse everything when HUB_PUBLIC_KEY is not set.
+  "/api/hub/signin",
+  "/api/hub/summary",
 ]);
 // Only NextAuth's own handler legitimately needs a subtree.
 const PUBLIC_PREFIXES = ["/api/auth/"];

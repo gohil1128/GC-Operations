@@ -93,6 +93,18 @@ prisma/
 - **Cash over/short** = `closing + deposit − opening − expected`; |·| > $20 surfaces as an exception.
 - **Every mutation writes an `AuditLog`** via `writeAudit()`.
 
+## God's Chai Hub
+
+[God's Chai Hub](https://github.com/gohil1128/GodsChai) shows this app's numbers beside the others and opens it already
+signed in. To connect it, set `HUB_PUBLIC_KEY` to the key shown in the hub under Settings, Apps. The key is not a secret:
+it can check that a pass came from the hub, not make one. Without it both endpoints refuse everything.
+
+- `POST /api/hub/signin` takes a signed, one-minute pass and starts an ordinary session for the approved user with that email, in the home business only.
+  It never creates an account.
+- `GET /api/hub/summary` returns sales, bills, cash and the next event, each only for roles that can open that page.
+
+The code is in `src/modules/hub`.
+
 ## Architecture decisions
 
 1. **Server Actions over REST.** Internal mutations are Server Actions inside `src/modules/<feature>/actions.ts`. `/api/*` is reserved for external boundaries (auth callbacks, CSV import/export).
