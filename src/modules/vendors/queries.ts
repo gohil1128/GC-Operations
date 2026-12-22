@@ -29,8 +29,8 @@ export async function getMonthlyFeePaymentStatus(
   yearMonth: string // e.g. "2026-06"
 ): Promise<Map<string, { paid: boolean; amountCents: number }>> {
   const [year, month] = yearMonth.split("-").map(Number);
-  const start = new Date(year, month - 1, 1);
-  const end = new Date(year, month, 1);
+  const start = new Date(Date.UTC(year, month - 1, 1));
+  const end = new Date(Date.UTC(year, month, 1));
   const rows = await prisma.expense.findMany({
     where: {
       vendorId: { in: vendorIds },

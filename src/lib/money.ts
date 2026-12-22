@@ -4,6 +4,21 @@ export function toCents(value: number | string): number {
   return Math.round(n * 100);
 }
 
+/**
+ * A unit cost in cents, keeping fractions of a cent (to eight places).
+ * For what one gram or one cup costs; never for an amount of money that is
+ * paid, which is toCents.
+ */
+export function toUnitCents(value: number | string): number {
+  const n = typeof value === "string" ? parseFloat(value) : value;
+  return isFinite(n) ? Math.round(n * 1e10) / 1e8 : 0;
+}
+
+/** Quantity × unit cost, as whole cents. The one place a line total is rounded. */
+export function lineTotalCents(qty: number, unitCents: number): number {
+  return Math.round(Number((qty * unitCents).toFixed(6)));
+}
+
 export function fromCents(cents: number): number {
   return cents / 100;
 }
@@ -70,4 +85,11 @@ export function formatMoneyHeadline(cents: number, opts?: { signed?: boolean }):
   if (opts?.signed && cents > 0) return `+${formatted}`;
   if (cents < 0) return `−${formatted}`; // U+2212, matching the report tables
   return formatted;
+}
+
+/** A unit cost: "$1.89", or as many places as it needs under a dollar ("$0.0123"). */
+export function formatUnitCost(cents: number): string {
+  if (Math.abs(cents - Math.round(cents)) < 1e-6 || Math.abs(cents) >= 100) return formatMoney(cents);
+  if (cents > 0 && cents < 0.005) return "<$0.0001";
+  return new Intl.NumberFormat(APP_LOCALE, { style: "currency", currency: APP_CURRENCY, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(fromCents(cents));
 }

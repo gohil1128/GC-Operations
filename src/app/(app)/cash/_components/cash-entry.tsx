@@ -75,7 +75,6 @@ export function CashEntry({
   const editingPayout = payouts.find((p) => p.id === editingPayoutId) ?? null;
 
   const [opening, setOpening] = useDraftState(draftKey, "opening", String(existing?.openingDollars ?? 300));
-  const [closing, setClosing] = useDraftState(draftKey, "closing", String(existing?.closingDollars ?? 0));
   const [cash, setCash] = useDraftState(draftKey, "cash", String(existing?.cashDollars ?? 0));
   const [credit, setCredit] = useDraftState(draftKey, "credit", String(existing?.creditDollars ?? 0));
   const [safe, setSafe] = useDraftState(draftKey, "safe", String(existing?.safeCountDollars ?? 0));
@@ -101,7 +100,10 @@ export function CashEntry({
     totalCashCredit + depositTotal + payoutTotal - (Number(paidIn) || 0)
     - (Number(opening) || 0) - (Number(expected) || 0);
   const overShortCents = Math.round(overShort * 100);
-  const flag = Math.abs(overShortCents) > 2000;
+  // Nothing counted yet: there is no over or short to report, and the float
+  // alone made every new day open $300 short and flagged for review.
+  const counted = !!existing || totalCashCredit > 0 || depositTotal > 0;
+  const flag = counted && Math.abs(overShortCents) > 2000;
 
   const saveClose = () => {
     if (draftKey) clearDraft(draftKey);
@@ -110,7 +112,7 @@ export function CashEntry({
         await saveCashCloseAction({
           businessDate,
           openingDollars: Number(opening),
-          closingDollars: Number(closing) || totalCashCredit,
+          closingDollars: totalCashCredit,
           cashDollars: Number(cash),
           creditDollars: Number(credit),
           safeCountDollars: Number(safe),
@@ -253,7 +255,7 @@ export function CashEntry({
               paidIn={Number(paidIn) || 0}
               opening={Number(opening) || 0}
               expected={Number(expected) || 0}
-              overShort={overShort}
+              overShort={counted ? overShort : null}
               flag={flag}
               expectedSuggestion={expectedSuggestion}
             />
@@ -332,7 +334,7 @@ export function CashEntry({
               paidIn={Number(paidIn) || 0}
               opening={Number(opening) || 0}
               expected={Number(expected) || 0}
-              overShort={overShort}
+              overShort={counted ? overShort : null}
               flag={flag}
               expectedSuggestion={expectedSuggestion}
             />
@@ -402,7 +404,7 @@ export function CashEntry({
               paidIn={Number(paidIn) || 0}
               opening={Number(opening) || 0}
               expected={Number(expected) || 0}
-              overShort={overShort}
+              overShort={counted ? overShort : null}
               flag={flag}
               expectedSuggestion={expectedSuggestion}
             />
@@ -515,7 +517,7 @@ function Field({ id, label, value, setter, hint }: { id: string; label: string; 
   as printed. Whatever the figure turns out to be, the reason for it is on
   the card.
 */
-function BalancingOverview({ cash, credit, deposits, payouts, paidIn, opening, expected, overShort, flag, expectedSuggestion }: { cash: number; credit: number; deposits: number; payouts: number; paidIn: number; opening: number; expected: number; overShort: number; flag: boolean; expectedSuggestion: number }) {
+function BalancingOverview({ cash, credit, deposits, payouts, paidIn, opening, expected, overShort, flag, expectedSuggestion }: { cash: number; credit: number; deposits: number; payouts: number; paidIn: number; opening: number; expected: number; overShort: number | null; flag: boolean; expectedSuggestion: number }) {
   /*
     Nothing typed in the Expected box. Worth saying out loud rather than
     leaving as a zero among the other zeros: it is the one blank that turns
@@ -540,9 +542,9 @@ function BalancingOverview({ cash, credit, deposits, payouts, paidIn, opening, e
           <span className="font-medium">Over / Short</span>
           <span
             data-testid="over-short"
-            className={`font-semibold num ${overShort < 0 ? "text-destructive" : overShort > 0 ? "text-warning" : "text-success"}`}
+            className={`font-semibold num ${overShort === null ? "text-muted-foreground" : Math.round(overShort * 100) < 0 ? "text-destructive" : Math.round(overShort * 100) > 0 ? "text-warning" : "text-success"}`}
           >
-            {overShort >= 0 ? "+" : ""}{fmt(overShort)}
+            {overShort === null ? "Not counted yet" : <>{Math.round(overShort * 100) > 0 ? "+" : ""}{fmt(overShort)}</>}
           </span>
         </div>
         <p className="text-2xs leading-relaxed text-muted-foreground">

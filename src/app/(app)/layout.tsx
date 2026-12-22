@@ -42,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const scope = await getScope();
   const [business, lockedSections, events, activeEvent, openInvoices, uncounted, posImport] =
     await Promise.all([
-      prisma.business.findUnique({ where: { id: scope.businessId }, select: { name: true, aiScanningEnabled: true } }),
+      prisma.business.findUnique({ where: { id: scope.businessId }, select: { name: true, timezone: true, aiScanningEnabled: true } }),
       lockedSectionsNow(scope.userId),
       listActiveEvents(scope.businessId),
       getActiveEvent(scope.businessId),
@@ -76,7 +76,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         locationName={activeLocation.name}
         openInvoices={openInvoices}
         hasUncountedDrawer={uncounted.count > 0}
-        squareLastImport={posImport ? relativeDay(posImport) : null}
+        squareLastImport={posImport ? relativeDay(posImport, business?.timezone ?? "UTC") : null}
       />
 
       <div className="relative flex min-w-0 flex-1 flex-col">

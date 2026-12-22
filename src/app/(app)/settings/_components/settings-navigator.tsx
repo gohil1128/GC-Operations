@@ -103,7 +103,7 @@ export function SettingsNavigator({ className }: { className?: string }) {
           const items = SETTINGS.filter((s) => s.group === g);
           return (
             <section key={g} aria-label={g}>
-              <h2 className="mb-1 px-3 text-[11px] font-medium tracking-[0.04em] text-muted-foreground/80">{g}</h2>
+              <h2 className="mb-1 px-3 text-[11px] font-medium tracking-[0.04em] text-muted-foreground">{g}</h2>
               <div>{items.map((s) => row(s))}</div>
             </section>
           );

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { formatMoney, fromCents } from "@/lib/money";
+import { formatMoney, fromCents, lineTotalCents, toUnitCents } from "@/lib/money";
 import { createPoAction } from "@/modules/purchasing/actions";
 import { toast } from "@/components/ui/use-toast";
 
@@ -38,7 +38,7 @@ export function ReorderBuilder({ groups, allSuppliers }: { groups: Group[]; allS
   );
 
   const totalCents = (items: typeof state[0]["items"]) =>
-    items.reduce((a, i) => a + Math.round(i.qty * Math.round(Number(i.unitCostDollars || 0) * 100)), 0);
+    items.reduce((a, i) => a + lineTotalCents(i.qty, toUnitCents(i.unitCostDollars || 0)), 0);
 
   const updateQty = (gi: number, ii: number, q: string) => {
     setState((s) => {
@@ -175,10 +175,10 @@ export function ReorderBuilder({ groups, allSuppliers }: { groups: Group[]; allS
                       <TableCell className="text-right num text-muted-foreground">{it.reorderPoint.toFixed(2)}</TableCell>
                       <TableCell className="text-right num text-muted-foreground">{it.parLevel.toFixed(2)}</TableCell>
                       <TableCell className="text-right">
-                        <Input type="number" step="0.01" min="0" value={it.qty} onChange={(e) => updateQty(gi, ii, e.target.value)} className="h-8 text-right num" />
+                        <Input type="number" step="any" min="0" aria-label={`Quantity of ${it.name}`} value={it.qty} onChange={(e) => updateQty(gi, ii, e.target.value)} className="h-8 text-right num" />
                       </TableCell>
                       <TableCell className="text-right">
-                        <Input type="number" step="0.01" min="0" value={it.unitCostDollars} onChange={(e) => updateCost(gi, ii, e.target.value)} className="h-8 text-right num" />
+                        <Input type="number" step="any" min="0" aria-label={`Unit cost of ${it.name}`} value={it.unitCostDollars} onChange={(e) => updateCost(gi, ii, e.target.value)} className="h-8 text-right num" />
                       </TableCell>
                       <TableCell className="text-right num">{formatMoney(Math.round(it.qty * Math.round(Number(it.unitCostDollars || 0) * 100)))}</TableCell>
                     </TableRow>

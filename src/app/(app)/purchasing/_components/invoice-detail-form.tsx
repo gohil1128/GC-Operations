@@ -59,6 +59,9 @@ export function InvoiceDetailForm({ invoiceId, initial, events = [], readOnly }:
   const [dateReceived, setDateReceived] = React.useState(initial.dateReceived);
   const [internalMemo, setInternalMemo] = React.useState(initial.internalMemo);
   const [subtotal, setSubtotal] = React.useState(String(initial.subtotalDollars));
+  // Adding or removing lines changes the stored amount: follow it, or the box
+  // keeps showing a figure the invoice no longer has.
+  React.useEffect(() => setSubtotal(String(initial.subtotalDollars)), [initial.subtotalDollars]);
   const [gst, setGst] = React.useState(String(initial.gstDollars));
   const [pst, setPst] = React.useState(String(initial.pstDollars));
   const [shipping, setShipping] = React.useState(String(initial.shippingDollars));
@@ -221,7 +224,7 @@ export function InvoiceDetailForm({ invoiceId, initial, events = [], readOnly }:
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         {hasItems ? (
           <Read label="Sub Total (from items)" value={fmt(initial.subtotalDollars)} bold />
         ) : (

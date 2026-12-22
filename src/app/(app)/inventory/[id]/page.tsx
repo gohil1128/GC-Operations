@@ -2,14 +2,15 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requireCapability } from "@/lib/scope";
+import { locationTimezone } from "@/lib/location-tz";
 import { getIngredient } from "@/modules/inventory/queries";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatMoney } from "@/lib/money";
-import { fmtDateTime } from "@/lib/date";
+import { formatUnitCost } from "@/lib/money";
+import { fmtInstant } from "@/lib/date";
 import { WasteForm } from "../_components/waste-form";
 import { EditIngredientButton } from "../_components/edit-ingredient";
 
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function IngredientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const scope = await requireCapability("inventory");
+  const tz = await locationTimezone(scope.locationId);
   const ing = await getIngredient(scope.businessId, id);
   if (!ing) notFound();
   const low = ing.onHand <= ing.reorderPoint && ing.reorderPoint > 0;
@@ -55,8 +57,8 @@ export default async function IngredientDetailPage({ params }: { params: Promise
             <Row label="Par level" value={`${ing.parLevel.toFixed(2)} ${ing.unit}`} />
             <Row label="Reorder point" value={`${ing.reorderPoint.toFixed(2)} ${ing.unit}`} />
             <Row label="Reorder qty" value={`${ing.reorderQty.toFixed(2)} ${ing.unit}`} />
-            <Row label="Last cost" value={formatMoney(ing.lastCostCents) + ` / ${ing.unit}`} />
-            <Row label="Avg cost" value={formatMoney(ing.avgCostCents) + ` / ${ing.unit}`} />
+            <Row label="Last cost" value={formatUnitCost(ing.lastCostCents) + ` / ${ing.unit}`} />
+            <Row label="Avg cost" value={formatUnitCost(ing.avgCostCents) + ` / ${ing.unit}`} />
             <Row label="Supplier" value={ing.supplier?.name ?? "—"} />
             <Row label="SKU" value={ing.sku ?? "—"} />
             {low && <Badge variant="danger">Below reorder point</Badge>}
@@ -70,7 +72,7 @@ export default async function IngredientDetailPage({ params }: { params: Promise
         </Card>
         <Card className="lg:col-span-3">
           <CardHeader><CardTitle>Recent movements</CardTitle></CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="overflow-hidden rounded-b-[inherit] p-0">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -85,10 +87,10 @@ export default async function IngredientDetailPage({ params }: { params: Promise
               <TableBody>
                 {ing.movements.map((m) => (
                   <TableRow key={m.id}>
-                    <TableCell className="text-muted-foreground">{fmtDateTime(m.occurredAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{fmtInstant(m.occurredAt, tz)}</TableCell>
                     <TableCell><Badge variant={badgeVariant(m.type)}>{m.type.replace("_", " ")}</Badge></TableCell>
                     <TableCell className={`text-right num ${m.qty < 0 ? "text-destructive" : "text-success"}`}>{m.qty > 0 ? "+" : ""}{m.qty.toFixed(2)} {m.unit}</TableCell>
-                    <TableCell className="text-right num">{formatMoney(m.unitCostCents)}</TableCell>
+                    <TableCell className="text-right num">{formatUnitCost(m.unitCostCents)}</TableCell>
                     <TableCell className="text-muted-foreground">{m.sourceType ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground">{m.note ?? "—"}</TableCell>
                   </TableRow>

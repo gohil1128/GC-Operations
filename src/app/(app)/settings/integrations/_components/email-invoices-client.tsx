@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { deviceTodayIso } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -62,7 +63,7 @@ export function ScanNowButton() {
           <>
             <label className="sr-only" htmlFor="scan-day">Day to scan</label>
             <input
-              id="scan-day" type="date" value={day} max={new Date().toISOString().slice(0, 10)}
+              id="scan-day" type="date" value={day} max={deviceTodayIso()}
               onChange={(e) => setDay(e.target.value)}
               className="h-9 min-w-0 rounded-full border-0 bg-muted/60 px-3 text-[13px]"
             />

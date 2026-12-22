@@ -3,7 +3,7 @@ import { Download, Lock, ShoppingBag, TrendingUp, FileText, Receipt, AlertTriang
 import { auth } from "@/lib/auth";
 import { requireCapability } from "@/lib/scope";
 import { prisma } from "@/lib/prisma";
-import { getDashboard, getPriorNetSales, recentTradingDays } from "@/modules/dashboard/queries";
+import { getPriorNetSales, recentTradingDays } from "@/modules/dashboard/queries";
 import { getTopItems } from "@/modules/dashboard/items";
 import { resolveEventScope, listEventOptions } from "@/modules/dashboard/event-scope";
 import { getActiveEvent, listUpcomingEvents } from "@/modules/events/queries";
@@ -12,8 +12,8 @@ import { findUncountedDrawers } from "@/modules/cash/queries";
 import { pnlByEvent } from "@/modules/reports/queries";
 import { isSectionLocked } from "@/modules/section-lock/actions";
 import { PnlLock } from "@/components/pnl-lock";
-import { fmtDate, todayIsoIn } from "@/lib/date";
-import { formatMoney, formatMoneyHeadline, formatPercent, safeDivide } from "@/lib/money";
+import { businessDayFromIso, fmtBusinessDate as fmtDate, todayIsoIn } from "@/lib/date";
+import { formatMoney, formatMoneyHeadline, formatPercent } from "@/lib/money";
 import { KpiStrip, type Kpi } from "@/components/dashboard/ledger/kpi-strip";
 import { EventControl } from "@/components/dashboard/event-control";
 import { Dismissible } from "@/components/dismissible";
@@ -95,20 +95,14 @@ export default async function DashboardPage({
   // Premix ignores the event picker on purpose: it is every bag, everywhere.
   const premix = isCardVisible(business?.hiddenOverviewCards, "premix") ? await getPremixData(scope.locationId, business?.premixCostCents ?? 600) : null;
 
-  const [data, pnl, invoiceTracking, dueInvoices, priorNetSales, upcoming, uncounted] =
+  const today = businessDayFromIso(todayIsoIn(business?.timezone ?? "UTC"));
+  const [pnl, invoiceTracking, dueInvoices, priorNetSales, upcoming, uncounted] =
     await Promise.all([
-    getDashboard({
-      businessId: scope.businessId,
-      locationId: scope.locationId,
-      eventId: range.eventId,
-      eventRange: { start: range.start, end: range.end },
-      timezone: business?.timezone ?? "UTC",
-    }),
     pnlByEvent(scope.businessId, scope.locationId, { start: range.start, end: range.end }),
     getInvoiceTracking(scope.locationId),
     listOpenInvoicesDue(scope.locationId, 3),
     getPriorNetSales(scope.businessId, scope.locationId, range.eventId ?? null),
-    listUpcomingEvents(scope.businessId, now, 3),
+    listUpcomingEvents(scope.businessId, today, 3),
     findUncountedDrawers(scope.locationId),
   ]);
   const tradingDays = await recentTradingDays(scope.locationId, range.eventId);
@@ -149,8 +143,11 @@ export default async function DashboardPage({
   const profitCents = focus?.profitCents ?? 0;
   const txns = focus?.txns ?? 0;
 
-  const deltaPct = priorNetSales ? ((netSalesCents - priorNetSales.cents) / priorNetSales.cents) * 100 : null;
-  const avgTicketCents = txns > 0 ? Math.round(safeDivide(netSalesCents, txns)) : 0;
+  // An event that has not sold anything yet is not "down 100%".
+  const deltaPct = priorNetSales && netSalesCents !== 0 ? ((netSalesCents - priorNetSales.cents) / priorNetSales.cents) * 100 : null;
+  // Over the days whose transactions were counted: a day imported without a
+  // count has sales and no tickets, and would only push the average up.
+  const avgTicketCents = txns > 0 ? Math.round((focus?.countedSalesCents ?? 0) / txns) : 0;
 
   const kpis: Kpi[] = [
     {
@@ -175,11 +172,12 @@ export default async function DashboardPage({
       delta:
         pnlLocked || netSalesCents === 0
           ? null
-          : { text: formatPercent(Math.abs(focus?.marginPct ?? 0)), tone: profitCents >= 0 ? "up" : "down" },
-      sub: pnlLocked ? "Locked" : netSalesCents > 0 ? "margin on net sales" : "No sales in range",
+          : { text: `${formatPercent(focus?.marginPct ?? 0).replace("-", "−")}`, tone: profitCents >= 0 ? "up" : "down", level: true },
+      sub: pnlLocked ? "Locked" : netSalesCents > 0 ? "margin on net sales" : "No sales yet",
     },
     {
-      label: "Open invoices",
+      // Bills are owed whatever event the page is on, so it says so.
+      label: range.eventId ? "Open invoices, all events" : "Open invoices",
       value: formatMoneyHeadline(invoiceTracking.openBalanceCents),
       icon: FileText,
       // Rust, not red: bills piling up is a queue, not a fault.
@@ -203,7 +201,7 @@ export default async function DashboardPage({
 
   // Same columns as the statement, so a card and its column cannot disagree.
   const eventCards: EventCard[] = pnl
-    .filter((c) => c.key !== "overall" && c.netSalesCents > 0)
+    .filter((c) => c.key !== "overall" && c.netSalesCents !== 0)
     .sort((a, b) => b.netSalesCents - a.netSalesCents)
     .slice(0, 4)
     .map((c) => ({
@@ -300,6 +298,7 @@ export default async function DashboardPage({
             <EventControl events={eventOptions} activeKey={range.key} activeLabel={range.label} basePath="/dashboard" prefix="Net sales" />
           }
           syncSlot={squareOn + mailOn > 0 ? <SyncButton /> : undefined}
+          emptyNote={range.eventId ? (netSalesCents === 0 ? "No sales yet" : "First event with sales") : `${overall ? pnl.filter((c) => c.key !== "overall" && c.netSalesCents !== 0).length : 0} events with sales`}
           delta={deltaPct === null || !priorNetSales ? null : { text: formatPercent(Math.abs(deltaPct)), up: deltaPct >= 0, vs: priorNetSales.label }}
           days={tradingDays}
           canCloseDrawer={can(scope.role, "cash")}
@@ -378,8 +377,8 @@ export default async function DashboardPage({
         {railCards > 0 && (
         <div className="flex min-w-0 flex-col gap-5">
           {show("topItems") && <TopItemsCard items={topItems.items} />}
-          {show("invoicesDue") && <InvoicesDueCard invoices={dueInvoices} now={now} />}
-          {show("upcomingEvents") && <UpcomingEventsCard events={upcoming} />}
+          {show("invoicesDue") && <InvoicesDueCard invoices={dueInvoices} today={today} />}
+          {show("upcomingEvents") && <UpcomingEventsCard events={upcoming} today={today} />}
         {show("itemMix") && (
         <div className="panel min-w-0 p-5">
           <div className="flex items-center justify-between">
@@ -397,8 +396,8 @@ export default async function DashboardPage({
           ) : (
             <p className="py-10 text-center text-sm text-muted-foreground">
               {topItems.count === 0
-                ? "No item-level sales yet. Upload the Square per-item CSV to see the mix."
-                : `No item sales between ${fmtDate(range.start)} and ${fmtDate(range.end)}.`}
+                ? "No item sales yet. They arrive with the next Square sync."
+                : "Nothing sold in this selection."}
             </p>
           )}
         </div>

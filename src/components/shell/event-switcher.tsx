@@ -51,7 +51,7 @@ export function EventSwitcher({ events, activeEventId }: { events: Ev[]; activeE
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" disabled={pending} className="gap-2 data-[state=open]:border-foreground/20 data-[state=open]:bg-accent">
+        <Button variant="outline" size="sm" disabled={pending} aria-label="Choose which event this page shows" className="gap-2 data-[state=open]:border-foreground/20 data-[state=open]:bg-accent">
           {active ? (
             <EventMark name={active.name} size="xs" />
           ) : (

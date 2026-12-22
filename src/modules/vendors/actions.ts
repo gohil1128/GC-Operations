@@ -11,6 +11,7 @@ import { requireCan } from "@/lib/auth";
 export async function createVendorAction(formData: FormData) {
   await requireCan("expenses");
   const scope = await getScope();
+  // Both boxes are on the form; an unticked one sends nothing.
   const parsed = vendorSchema.parse({
     name: formData.get("name"),
     role: formData.get("role"),
@@ -18,9 +19,9 @@ export async function createVendorAction(formData: FormData) {
     monthlyFeeDollars: formData.get("monthlyFeeDollars"),
     currency: formData.get("currency") || "CAD",
     defaultCategory: formData.get("defaultCategory") || "CONTRACTOR",
-    isFlatFee: formData.get("isFlatFee") !== "false",
+    isFlatFee: formData.get("isFlatFee") === "true",
     notes: formData.get("notes"),
-    isActive: formData.get("isActive") !== "false",
+    isActive: formData.get("isActive") === "true",
   });
   const v = await prisma.vendor.create({
     data: {
@@ -47,6 +48,7 @@ export async function createVendorAction(formData: FormData) {
 export async function updateVendorAction(id: string, formData: FormData) {
   await requireCan("expenses");
   const scope = await getScope();
+  // Both boxes are on the form; an unticked one sends nothing.
   const parsed = vendorSchema.parse({
     name: formData.get("name"),
     role: formData.get("role"),
@@ -54,9 +56,9 @@ export async function updateVendorAction(id: string, formData: FormData) {
     monthlyFeeDollars: formData.get("monthlyFeeDollars"),
     currency: formData.get("currency") || "CAD",
     defaultCategory: formData.get("defaultCategory") || "CONTRACTOR",
-    isFlatFee: formData.get("isFlatFee") !== "false",
+    isFlatFee: formData.get("isFlatFee") === "true",
     notes: formData.get("notes"),
-    isActive: formData.get("isActive") !== "false",
+    isActive: formData.get("isActive") === "true",
   });
   const existing = await prisma.vendor.findFirst({ where: { id, businessId: scope.businessId } });
   if (!existing) throw new Error("Not found");

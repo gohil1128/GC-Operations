@@ -93,7 +93,7 @@ export function PremixCard({ data, todayIso }: { data: PremixData; todayIso: str
             )}
           </p>
         </div>
-        <Link href="/sales?category=Premix" className="shrink-0 text-xs font-medium text-brand-ink">See items</Link>
+        <Link href="/sales?category=Premix" className="relative shrink-0 text-xs font-medium text-brand-ink after:absolute after:-inset-3 after:content-['']">See items</Link>
       </div>
 
       {/* Filters: event and date sold. */}
@@ -239,7 +239,7 @@ export function PremixCard({ data, todayIso }: { data: PremixData; todayIso: str
             type="button"
             onClick={() => setShowDays((v) => !v)}
             aria-expanded={showDays}
-            className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-brand-ink"
+            className="relative mt-4 inline-flex items-center gap-1 text-xs after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] font-medium text-brand-ink"
           >
             {showDays ? "Hide days sold" : `Show days sold (${byDay.length})`}
             <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform", showDays && "rotate-180")} />

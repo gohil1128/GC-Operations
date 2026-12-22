@@ -294,7 +294,7 @@
     --destructive-foreground: 21 40% 12%;
     --destructive-muted: 0 40% 17%;
     --success: 142 65% 60%;            /* green: 9.8:1 on the card */
-    --success-foreground: 0 0% 100%;
+    --success-foreground: 142 60% 8%; /* ink: white on this bright green was 1.8:1 */
     --success-muted: 142 30% 14%;
     --warning: 29 90% 74%;
     --warning-foreground: 21 40% 12%;

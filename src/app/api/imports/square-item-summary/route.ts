@@ -5,6 +5,10 @@ import { parseCsv } from "@/lib/csv";
 import { businessDayFromIso } from "@/lib/date";
 import { toCents } from "@/lib/money";
 import { writeAudit } from "@/lib/audit";
+import { applySquareToClose } from "@/modules/cash/square-close";
+import { itemCategories } from "@/modules/items/item-category";
+import { reopenSaleLog } from "@/modules/sales/log-cursor";
+import { isPremixPrice, knownPremixNames, PREMIX_CATEGORY, premixItemName } from "@/modules/square/premix";
 
 // Importer for Square's "Item Sales Summary" CSV
 // (Reports → Items → Item Sales → Export).
@@ -41,7 +45,7 @@ function parseMoney(raw: string | undefined): number {
 
 function parseQty(raw: string | undefined): number {
   if (!raw) return 0;
-  const n = parseFloat(String(raw).trim());
+  const n = parseFloat(String(raw).replace(/[,\s]/g, ""));
   return isFinite(n) ? n : 0;
 }
 
@@ -86,6 +90,7 @@ export async function POST(req: Request) {
   const netCol = findCol(sample, ["Net Sales", "Net", "Net Amount"]);
   const grossCol = findCol(sample, ["Gross Sales", "Gross", "Total"]);
   const taxCol = findCol(sample, ["Tax", "Sales Tax", "Taxes"]);
+  const refundQtyCol = findCol(sample, ["Items Refunded", "Units Refunded"]);
   const refundsCol = findCol(sample, ["Refunds", "Refund Amount"]);
 
   if (!itemCol) {
@@ -115,87 +120,79 @@ export async function POST(req: Request) {
   });
   const keptEventId = eventId ?? dayBefore?.eventId ?? null;
 
+  /*
+    One row per item, added up. The file has a line for each variation (Small,
+    Large) under the same name; written one at a time they overwrote each other
+    and only the last size's sales survived.
+  */
+  const premixNames = knownPremixNames(
+    (await prisma.salesItem.findMany({
+      where: { locationId: scope.locationId, itemName: { startsWith: "Premix · " } }, distinct: ["itemName"], select: { itemName: true },
+    })).map((r) => r.itemName),
+  );
+  const byItem = new Map<string, { category: string | null; qty: number; netSalesCents: number; taxCents: number }>();
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i] as Record<string, string>;
-    const rawName = String(r[itemCol] ?? "").trim();
+    const rawName = String(r[itemCol] ?? "").replace(/\s+/g, " ").trim();
     if (!rawName) {
       errors.push({ row: i + 2, reason: "Missing item name" });
       continue;
     }
-    const itemName = rawName.replace(/\s+/g, " ").trim();
     const category = categoryCol ? String(r[categoryCol] ?? "").trim() || null : null;
-    const qty = qtyCol ? parseQty(r[qtyCol]) : 0;
+    // A totals line at the foot of the file is not something that was sold.
+    if (/^(grand )?totals?$/i.test(rawName) && !category) continue;
+    const sold = qtyCol ? parseQty(r[qtyCol]) : 0;
+    // Units go down with a refund, as the money and the live sync do.
+    const qty = sold - (refundQtyCol ? Math.abs(parseQty(r[refundQtyCol])) : 0);
     const net = netCol ? parseMoney(r[netCol]) : parseMoney(r[grossCol!]);
     const tax = taxCol ? parseMoney(r[taxCol]) : 0;
     const refunds = refundsCol ? parseMoney(r[refundsCol]) : 0;
     // Square's Net Sales is already net of refunds, so it is taken as it stands.
     // Refunds only come off when all the file gives is Gross Sales, and by
     // size, since Square writes them as 20.00, -20.00 or (20.00) by report.
-    const finalNet = netCol ? net : net - Math.abs(refunds);
-
-    const netCents = toCents(finalNet);
+    const netCents = toCents(netCol ? net : net - Math.abs(refunds));
     const taxCents = toCents(tax);
+    // Premix bags are filed apart from cups, by the same rule as the sync.
+    const unitCents = sold > 0 ? Math.round(toCents(grossCol ? parseMoney(r[grossCol]) : net) / sold) : 0;
+    const itemName = isPremixPrice(unitCents) || premixNames.has(rawName) ? premixItemName(rawName, unitCents) : rawName;
 
     dayNetCents += netCents;
     dayTaxCents += taxCents;
     totalQty += qty;
-
-    const data = {
-      locationId: scope.locationId,
-      businessDate,
-      itemName,
-      category: category && category !== "Uncategorized" ? category : null,
-      qty,
-      netSalesCents: netCents,
-      taxCents,
-      txCount: 0, // unknown at summary grain
-      eventId: keptEventId,
-    };
-
-    const existing = await prisma.salesItem.findUnique({
-      where: {
-        locationId_businessDate_itemName: {
-          locationId: scope.locationId,
-          businessDate,
-          itemName,
-        },
-      },
-    });
-    if (existing) {
-      // Preserve a manually-assigned category across re-imports.
-      const preserved = existing.category ? { ...data, category: existing.category } : data;
-      await prisma.salesItem.update({ where: { id: existing.id }, data: preserved });
-      itemUpdated++;
-    } else {
-      await prisma.salesItem.create({ data });
-      itemCreated++;
-    }
+    const e = byItem.get(itemName) ?? { category: null, qty: 0, netSalesCents: 0, taxCents: 0 };
+    e.category ??= itemName.startsWith("Premix · ") ? PREMIX_CATEGORY : category && category !== "Uncategorized" ? category : null;
+    e.qty += qty;
+    e.netSalesCents += netCents;
+    e.taxCents += taxCents;
+    byItem.set(itemName, e);
   }
 
-  // Roll up to DailySales for the chosen date (upsert).
-  const existingDay = await prisma.dailySales.findUnique({
-    where: { locationId_businessDate: { locationId: scope.locationId, businessDate } },
-  });
-  const dayData = {
-    locationId: scope.locationId,
-    businessDate,
-    netSalesCents: dayNetCents,
-    taxCents: dayTaxCents,
-    // This format doesn't carry transaction or guest count — leave at 0
-    // unless the operator already entered one we should preserve.
-    guestCount: existingDay?.guestCount ?? 0,
-    eventId: keptEventId,
-    source: "POS" as const,
-  };
   let dayCreated = 0;
   let dayUpdated = 0;
-  if (existingDay) {
-    await prisma.dailySales.update({ where: { id: existingDay.id }, data: dayData });
-    dayUpdated = 1;
-  } else {
-    await prisma.dailySales.create({ data: dayData });
-    dayCreated = 1;
-  }
+  const own = await itemCategories(scope.locationId);
+  // The day and its items together: a file replaces the day it covers, so rows
+  // it does not have go, or they would be counted on top of the new ones.
+  await prisma.$transaction(async (tx) => {
+    const before = new Map((await tx.salesItem.findMany({ where: { locationId: scope.locationId, businessDate } })).map((r) => [r.itemName, r]));
+    await tx.salesItem.deleteMany({ where: { locationId: scope.locationId, businessDate, itemName: { notIn: [...byItem.keys()] } } });
+    for (const [itemName, e] of byItem) {
+      const prior = before.get(itemName);
+      const data = { ...e, category: prior?.category ?? own.get(itemName) ?? e.category, eventId: keptEventId };
+      // The file has no transaction counts: keep any the live sync already had.
+      if (prior) { await tx.salesItem.update({ where: { id: prior.id }, data }); itemUpdated++; }
+      else { await tx.salesItem.create({ data: { ...data, locationId: scope.locationId, businessDate, itemName, txCount: 0 } }); itemCreated++; }
+    }
+    const day = { netSalesCents: dayNetCents, taxCents: dayTaxCents, eventId: keptEventId, source: "POS" as const };
+    const existingDay = await tx.dailySales.findUnique({ where: { locationId_businessDate: { locationId: scope.locationId, businessDate } } });
+    if (existingDay) { await tx.dailySales.update({ where: { id: existingDay.id }, data: day }); dayUpdated = 1; }
+    else {
+      await tx.dailySales.create({ data: { ...day, locationId: scope.locationId, businessDate, guestCount: 0 } });
+      await reopenSaleLog(tx, scope.locationId, businessDate);
+      dayCreated = 1;
+    }
+    // The drawer is reconciled against the day's sales, which just changed.
+    await applySquareToClose(tx, { locationId: scope.locationId, businessDate, netCents: dayNetCents, cardCents: null });
+  }, { timeout: 30_000 });
 
   await writeAudit({
     businessId: scope.businessId,

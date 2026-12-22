@@ -4,7 +4,7 @@ import { RunHistory } from "@/components/run-history";
 import { Mail, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { fmtDate } from "@/lib/date";
+import { dayKeyInZone, fmtBusinessDate } from "@/lib/date";
 import { formatMoney } from "@/lib/money";
 import { getMailOverview } from "@/modules/mail/queries";
 import { missingConfig, missingConnectConfig } from "@/modules/mail/service";
@@ -28,18 +28,19 @@ const FLASH: Record<string, { ok: boolean; text: string }> = {
   "not-configured": { ok: false, text: "The keys this needs aren't set up yet — see below." },
 };
 
-const since = (d: Date | null) => {
+const since = (d: Date | null, tz: string) => {
   if (!d) return "never";
   const mins = Math.round((Date.now() - d.getTime()) / 60_000);
   if (mins < 2) return "just now";
   if (mins < 90) return `${mins} min ago`;
   if (mins < 60 * 36) return `${Math.round(mins / 60)} h ago`;
-  return fmtDate(d, "MMM d");
+  return fmtBusinessDate(dayKeyInZone(d, tz), "MMM d");
 };
 
 export async function EmailInvoicesCard({
   businessId, flash, canReview,
 }: { businessId: string; flash?: string; canReview: boolean }) {
+  const tz = (await prisma.business.findUnique({ where: { id: businessId }, select: { timezone: true } }))?.timezone ?? "UTC";
   const [overview, biz] = await Promise.all([
     getMailOverview(businessId),
     prisma.business.findUnique({ where: { id: businessId }, select: { aiScanningEnabled: true } }),
@@ -123,7 +124,7 @@ export async function EmailInvoicesCard({
               <div className="space-y-1 text-sm">
                 <p><span className="text-muted-foreground">Mailbox:</span> <span className="font-medium">{overview.conn.accountEmail}</span></p>
                 <p className="text-muted-foreground">
-                  Last scan {since(overview.conn.lastScanAt)}
+                  Last scan {since(overview.conn.lastScanAt, tz)}
                   {overview.lastRun && !overview.lastRun.error && (
                     <> — {overview.lastRun.logged} logged, {overview.lastRun.queued} waiting, {overview.lastRun.skipped} not invoices
                       {overview.lastRun.failed > 0 && `, ${overview.lastRun.failed} failed`}.</>
@@ -157,7 +158,7 @@ export async function EmailInvoicesCard({
                     <li key={m.id} className="rounded-2xl border border-border bg-muted/50 p-4">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                         <p className="min-w-0 break-words text-sm font-semibold">{m.supplierName ?? m.subject ?? "Unnamed"}</p>
-                        <p className="text-xs text-muted-foreground">{fmtDate(m.receivedAt, "MMM d")} · {m.fromAddress}</p>
+                        <p className="text-xs text-muted-foreground">{fmtBusinessDate(dayKeyInZone(m.receivedAt, tz), "MMM d")} · {m.fromAddress}</p>
                       </div>
                       <p className="mt-1 break-words text-xs text-muted-foreground">“{m.subject}”</p>
                       {m.figures ? (
@@ -189,6 +190,7 @@ export async function EmailInvoicesCard({
             </section>
 
             <RunHistory
+              timeZone={tz}
               title="Scan history"
               empty="No scans yet. Press Scan now."
               runs={scanRuns.map((r) => ({
@@ -220,7 +222,7 @@ export async function EmailInvoicesCard({
                         )}
                         <span className="text-muted-foreground"> · {a.fromAddress || "an email"}{a.reason ? ` — ${a.reason}` : ""}</span>
                       </span>
-                      <span className="text-xs text-muted-foreground">{fmtDate(a.receivedAt, "MMM d")}</span>
+                      <span className="text-xs text-muted-foreground">{fmtBusinessDate(dayKeyInZone(a.receivedAt, tz), "MMM d")}</span>
                     </li>
                   ))}
                 </ul>

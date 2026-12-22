@@ -5,6 +5,8 @@ import { listEventsWithTotals } from "@/modules/events/detail";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/mobile-list";
 import { cn } from "@/lib/utils";
+import { businessDayFromIso, todayIsoIn } from "@/lib/date";
+import { locationTimezone } from "@/lib/location-tz";
 import { EVENT_FILTERS, eventStatus, matchesFilter, type EventFilter } from "@/modules/events/status";
 import { OrderBoard } from "./_components/order-board";
 import { StatusFilter } from "./_components/status-filter";
@@ -19,7 +21,7 @@ export default async function EventsPage({
 }) {
   const [params, scope] = await Promise.all([searchParams, requireCapability("events")]);
   const all = await listEventsWithTotals(scope.businessId, scope.locationId);
-  const now = new Date();
+  const today = businessDayFromIso(todayIsoIn(await locationTimezone(scope.locationId)));
 
   const raw = Array.isArray(params.show) ? params.show[0] : params.show;
   const filter: EventFilter =
@@ -27,7 +29,7 @@ export default async function EventsPage({
 
   const classified = all.map((r) => ({
     ...r,
-    status: eventStatus(r.column, r.event, now, r.ownSpendCents),
+    status: eventStatus(r.column, r.event, today, r.ownSpendCents),
   }));
   const counts = classified.reduce<Record<string, number>>((acc, r) => {
     acc[r.status] = (acc[r.status] ?? 0) + 1;

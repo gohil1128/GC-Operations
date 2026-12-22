@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireCapability } from "@/lib/scope";
+import { locationTimezone } from "@/lib/location-tz";
 import { getVarianceReport } from "@/modules/inventory/queries";
 import { PageHeader } from "@/components/page-header";
 import { TableOnDesktop, MobileList, MobileRow, MobileField, MobileEmpty } from "@/components/mobile-list";
@@ -8,20 +9,21 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney, formatPercent } from "@/lib/money";
-import { fmtDateTime } from "@/lib/date";
+import { fmtInstant } from "@/lib/date";
 import { Download } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function VariancePage() {
   const scope = await requireCapability("inventory");
+  const tz = await locationTimezone(scope.locationId);
   const report = await getVarianceReport(scope.locationId);
   return (
     <div>
       <PageHeader
         eyebrow="Inventory · Variance"
         title="Inventory variance"
-        description={report ? `Last count ${fmtDateTime(report.count.countedAt)}` : "No counts yet"}
+        description={report ? `Last count ${fmtInstant(report.count.countedAt, tz)}` : "No counts yet"}
         actions={
           <>
             <Button asChild variant="outline" size="sm"><Link href="/inventory/counts">New count</Link></Button>
@@ -58,14 +60,14 @@ export default async function VariancePage() {
                 </TableHeader>
                 <TableBody>
                   {report.lines.map((l) => {
-                    const severity = Math.abs(l.pct) > 5 ? "high" : Math.abs(l.pct) > 2 ? "med" : "low";
+                    const severity = l.pct === null || Math.abs(l.pct) > 5 ? "high" : Math.abs(l.pct) > 2 ? "med" : "low";
                     return (
                       <TableRow key={l.id}>
                         <TableCell className="font-medium">{l.ingredient}</TableCell>
                         <TableCell className="text-right num text-muted-foreground">{l.theoretical.toFixed(2)} {l.unit}</TableCell>
                         <TableCell className="text-right num">{l.actual.toFixed(2)}</TableCell>
                         <TableCell className={`text-right num ${l.variance < 0 ? "text-destructive" : l.variance > 0 ? "text-warning" : ""}`}>{l.variance > 0 ? "+" : ""}{l.variance.toFixed(2)}</TableCell>
-                        <TableCell className={`text-right num ${l.variance < 0 ? "text-destructive" : l.variance > 0 ? "text-warning" : ""}`}>{formatPercent(l.pct)}</TableCell>
+                        <TableCell className={`text-right num ${l.variance < 0 ? "text-destructive" : l.variance > 0 ? "text-warning" : ""}`}>{l.pct === null ? "—" : formatPercent(l.pct)}</TableCell>
                         <TableCell className={`text-right num ${l.varianceCostCents < 0 ? "text-destructive" : ""}`}>{formatMoney(l.varianceCostCents, { signed: true })}</TableCell>
                         <TableCell className="text-right">
                           {severity === "high" ? <Badge variant="danger">High</Badge> : severity === "med" ? <Badge variant="warning">Med</Badge> : <Badge variant="muted">Low</Badge>}
@@ -79,7 +81,7 @@ export default async function VariancePage() {
 
             <MobileList>
               {report.lines.map((l) => {
-                const severity = Math.abs(l.pct) > 5 ? "high" : Math.abs(l.pct) > 2 ? "med" : "low";
+                const severity = l.pct === null || Math.abs(l.pct) > 5 ? "high" : Math.abs(l.pct) > 2 ? "med" : "low";
                 return (
                   <MobileRow
                     key={l.id}
@@ -101,7 +103,7 @@ export default async function VariancePage() {
                       label="Variance"
                       value={`${l.variance > 0 ? "+" : ""}${l.variance.toFixed(2)}`}
                     />
-                    <MobileField label="Variance %" value={formatPercent(l.pct)} />
+                    <MobileField label="Variance %" value={l.pct === null ? "—" : formatPercent(l.pct)} />
                   </MobileRow>
                 );
               })}

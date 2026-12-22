@@ -15,6 +15,7 @@ import { INVOICE_CATEGORIES } from "@/lib/gc-categories";
 import { createInvoiceAction } from "@/modules/invoices/actions";
 import { quickCreateSupplierAction } from "@/modules/purchasing/actions";
 import { fileToAttachmentDataUrl } from "@/lib/image-client";
+import { APP_LOCALE } from "@/lib/money";
 import { toast } from "@/components/ui/use-toast";
 
 type Supplier = { id: string; name: string };
@@ -67,7 +68,10 @@ export function NewInvoiceForm({
     }
   };
 
-  const liveTotal = (Number(subtotal) || 0) + (Number(gst) || 0) + (Number(pst) || 0);
+  // From a purchase order, the amount is the order's: that is what will be saved.
+  const po = openPos.find((p) => p.id === poId) ?? null;
+  const amount = po ? po.totalCents / 100 : Number(subtotal) || 0;
+  const liveTotal = amount + (Number(gst) || 0) + (Number(pst) || 0);
 
   const onPhoto = async (f: File) => {
     setCompressing(true);
@@ -81,7 +85,9 @@ export function NewInvoiceForm({
   };
 
   React.useEffect(() => {
-    if (!supplierId) { setOpenPos([]); setPoId(""); return; }
+    // Another supplier's order must not come along to this one's bill.
+    setPoId("");
+    if (!supplierId) { setOpenPos([]); return; }
     fetch(`/api/purchasing/invoices/open-pos?supplierId=${supplierId}`)
       .then((r) => r.ok ? r.json() : { pos: [] })
       .then((d) => setOpenPos(d.pos))
@@ -141,15 +147,15 @@ export function NewInvoiceForm({
             <button
               type="button"
               onClick={() => setAddingSupplier(true)}
-              className="self-start inline-flex items-center gap-1 text-xs font-medium text-brand-ink hover:underline"
+              className="relative inline-flex items-center gap-1 self-start justify-self-start text-xs font-medium text-brand-ink after:absolute after:-inset-x-3 after:-inset-y-3 after:content-[''] hover:underline"
             >
               <Plus className="h-3 w-3" /> New supplier
             </button>
           )}
         </div>
         <div className="grid gap-2">
-          <Label>Store</Label>
-          <Input value={locationName} disabled />
+          <Label htmlFor="inv-store">Store</Label>
+          <Input id="inv-store" value={locationName} disabled />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="poId">Create from PO (optional)</Label>
@@ -158,7 +164,7 @@ export function NewInvoiceForm({
             <SelectContent>
               {openPos.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
-                  #{p.id.slice(-6).toUpperCase()} · {new Date(p.orderedAt).toLocaleDateString()} · ${(p.totalCents/100).toFixed(2)}
+                  #{p.id.slice(-6).toUpperCase()} · {new Date(p.orderedAt).toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric" })} · ${(p.totalCents/100).toFixed(2)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -187,8 +193,9 @@ export function NewInvoiceForm({
             <Label htmlFor="subtotalDollars">Amount before tax ($)</Label>
             <Input
               id="subtotalDollars" name="subtotalDollars" type="number" step="0.01" min="0"
-              value={subtotal} onChange={(e) => setSubtotal(e.target.value)} placeholder="0.00"
+              value={po ? amount.toFixed(2) : subtotal} readOnly={!!po} onChange={(e) => setSubtotal(e.target.value)} placeholder="0.00"
             />
+            {po && <span className="text-2xs text-muted-foreground">From the order&apos;s items. If the bill differs, edit the lines after saving.</span>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="gstDollars">GST ($)</Label>

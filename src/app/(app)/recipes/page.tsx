@@ -5,7 +5,8 @@ import { PageHeader } from "@/components/page-header";
 import { TableOnDesktop, MobileList, MobileRow, MobileField, MobileEmpty } from "@/components/mobile-list";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney, formatPercent, safeDivide } from "@/lib/money";
+import { formatMoney, formatPercent } from "@/lib/money";
+import { foodCost } from "@/modules/recipes/food-cost";
 import { NewRecipeButton } from "./_components/new-recipe";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteRecipeAction } from "@/modules/recipes/actions";
@@ -27,7 +28,7 @@ export default async function RecipesPage() {
                 <TableHead>Item</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead className="text-right">Menu Price</TableHead>
-                <TableHead className="text-right">Plate Cost</TableHead>
+                <TableHead className="text-right">Cost each</TableHead>
                 <TableHead className="text-right">Food Cost %</TableHead>
                 <TableHead className="text-right">Status</TableHead>
                 <TableHead className="w-12" />
@@ -35,8 +36,7 @@ export default async function RecipesPage() {
             </TableHeader>
             <TableBody>
               {recipes.map((r) => {
-                const pct = safeDivide(r.plateCostCents / (r.yieldQty > 0 ? r.yieldQty : 1), r.menuPriceCents) * 100;
-                const tone = pct > 35 ? "danger" : pct > 30 ? "warning" : "success";
+                const fc = foodCost(r);
                 return (
                   <TableRow key={r.id}>
                     <TableCell className="font-medium">
@@ -44,9 +44,9 @@ export default async function RecipesPage() {
                     </TableCell>
                     <TableCell className="text-muted-foreground">{r.category ?? "—"}</TableCell>
                     <TableCell className="text-right num">{formatMoney(r.menuPriceCents)}</TableCell>
-                    <TableCell className="text-right num">{formatMoney(r.plateCostCents)}</TableCell>
+                    <TableCell className="text-right num">{formatMoney(Math.round(fc.unitCents))}</TableCell>
                     <TableCell className="text-right num">
-                      <Badge variant={tone as any}>{formatPercent(pct)}</Badge>
+                      <Badge variant={fc.tone}>{fc.pct === null ? fc.why : formatPercent(fc.pct)}</Badge>
                     </TableCell>
                     <TableCell className="text-right">{r.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="muted">Inactive</Badge>}</TableCell>
                     <TableCell>
@@ -64,17 +64,16 @@ export default async function RecipesPage() {
 
           <MobileList>
             {recipes.map((r) => {
-              const pct = safeDivide(r.plateCostCents / (r.yieldQty > 0 ? r.yieldQty : 1), r.menuPriceCents) * 100;
-              const tone = pct > 35 ? "danger" : pct > 30 ? "warning" : "success";
+              const fc = foodCost(r);
               return (
                 <MobileRow
                   key={r.id}
-                  title={<Link href={`/recipes/${r.id}`} className="hover:underline">{r.name}</Link>}
+                  title={<Link href={`/recipes/${r.id}`} className="-my-2 block truncate py-2 hover:underline">{r.name}</Link>}
                   subtitle={r.category ?? undefined}
                   meta={formatMoney(r.menuPriceCents)}
                   badges={
                     <>
-                      <Badge variant={tone as any}>{formatPercent(pct)} food cost</Badge>
+                      <Badge variant={fc.tone}>{fc.pct === null ? fc.why : `${formatPercent(fc.pct)} food cost`}</Badge>
                       {r.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="muted">Inactive</Badge>}
                       <span className="ml-auto">
                         <DeleteButton action={deleteRecipeAction.bind(null, r.id)} itemLabel="recipe" itemName={r.name} />
@@ -82,8 +81,7 @@ export default async function RecipesPage() {
                     </>
                   }
                 >
-                  <MobileField label="Plate cost" value={formatMoney(r.plateCostCents)} />
-                  <MobileField label="Menu price" value={formatMoney(r.menuPriceCents)} />
+                  <MobileField label="Cost each" value={formatMoney(Math.round(fc.unitCents))} />
                 </MobileRow>
               );
             })}

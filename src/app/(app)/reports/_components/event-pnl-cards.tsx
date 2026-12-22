@@ -25,7 +25,7 @@ import { CountUp } from "@/components/count-up";
 */
 
 const costsOf = (c: PnlColumn) => c.cogsCents + c.laborCents + c.opexCents + c.feeCents;
-const hasActivity = (c: PnlColumn) => c.txns > 0 || c.netSalesCents > 0 || costsOf(c) > 0;
+const hasActivity = (c: PnlColumn) => c.txns > 0 || c.netSalesCents !== 0 || costsOf(c) !== 0;
 
 export function EventPnlCards({ columns }: { columns: PnlColumn[] }) {
   const overall = columns.find((c) => c.key === "overall");
@@ -112,7 +112,7 @@ function Breakdown({ c, hero = false }: { c: PnlColumn; hero?: boolean }) {
         {row("Transactions", c.txns.toLocaleString())}
         {row("Net sales", formatMoney(c.netSalesCents), { strong: true })}
         {row("Cost of goods", minus(c.cogsCents))}
-        {row("Gross profit", hasSales ? `${formatMoney(c.grossProfitCents)} (${formatPercent(c.grossMarginPct)})` : "—", { strong: true })}
+        {row("Gross profit", hasSales ? `${formatMoney(c.grossProfitCents)} (${formatPercent(c.grossMarginPct)})` : c.cogsCents ? formatMoney(c.grossProfitCents) : "—", { strong: true })}
         {row("Labor", minus(c.laborCents))}
         {row("Operating expenses", minus(c.opexCents))}
         {row("Event fees", minus(c.feeCents))}
@@ -141,7 +141,7 @@ function PnlCard({ column: c, hero = false }: { column: PnlColumn; hero?: boolea
         </div>
         {hasSales && (
           <span className={cn("mb-1 shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold tabular-nums", hero ? "bg-highlight-foreground/10" : loss ? "bg-destructive-muted text-destructive" : "bg-success-muted text-success")}>
-            {loss ? "▼ " : "▲ "}{formatPercent(Math.abs(c.marginPct))} margin
+            {formatPercent(c.marginPct).replace("-", "−")} margin
           </span>
         )}
       </div>

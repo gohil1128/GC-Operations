@@ -1,5 +1,5 @@
 "use server";
-import { instantFromWallTime } from "@/lib/date";
+import { businessDayFromIso, instantFromWallTime, isoFromBusinessDay } from "@/lib/date";
 import { revalidatePath } from "next/cache";
 import { differenceInMinutes } from "date-fns";
 import { prisma } from "@/lib/prisma";
@@ -34,6 +34,8 @@ export async function createEmployeeAction(formData: FormData) {
   revalidatePath("/labor/employees");
 }
 
+const nextDay = (iso: string) => isoFromBusinessDay(new Date(businessDayFromIso(iso).getTime() + 86_400_000));
+
 export async function createShiftAction(payload: unknown) {
   await requireCan("labor");
   const scope = await getScope();
@@ -51,8 +53,11 @@ export async function createShiftAction(payload: unknown) {
   */
   const tz = (await prisma.business.findUnique({ where: { id: scope.businessId }, select: { timezone: true } }))?.timezone ?? "UTC";
   const start = instantFromWallTime(parsed.start, tz);
-  const end = instantFromWallTime(parsed.end, tz);
-  if (end <= start) throw new Error("End must be after start");
+  let end = instantFromWallTime(parsed.end, tz);
+  // 5pm to 12:30am ends the next day. The form has one date, so an end at or
+  // before the start can only mean that.
+  if (end < start) end = instantFromWallTime(`${nextDay(parsed.end.slice(0, 10))}${parsed.end.slice(10)}`, tz);
+  if (end <= start) throw new Error("Start and end are the same time");
   const minutes = differenceInMinutes(end, start);
   const s = await prisma.shift.create({
     data: {

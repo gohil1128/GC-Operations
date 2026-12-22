@@ -56,7 +56,7 @@ export function PageHeader({
       {actions && (
         /* Navigation and export controls, not content — gone from the printed
            sheet, including whichever button started the print. */
-        <div data-print="hide" className="flex max-w-full flex-wrap items-center gap-1 max-sm:-ml-1 sm:shrink-0 sm:gap-2">
+        <div data-print="hide" className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0">
           {actions}
         </div>
       )}

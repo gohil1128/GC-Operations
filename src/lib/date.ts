@@ -3,10 +3,14 @@ import { format, startOfDay, endOfDay, subDays, addDays, differenceInMinutes, ea
 export const businessDay = (d: Date | string) => startOfDay(typeof d === "string" ? new Date(d) : d);
 export const businessDayEnd = (d: Date | string) => endOfDay(typeof d === "string" ? new Date(d) : d);
 
-export function lastNDays(n: number): { from: Date; to: Date } {
-  const to = endOfDay(new Date());
-  const from = startOfDay(subDays(to, n - 1));
-  return { from, to };
+/**
+ * The last n business days where the business trades, as stored business dates.
+ * Counted from ITS today: counted from the server's, the window slid a day
+ * forward every evening and the figures on screen moved with it.
+ */
+export function lastNDays(n: number, timeZone: string): { from: Date; to: Date } {
+  const to = businessDayFromIso(todayIsoIn(timeZone));
+  return { from: new Date(to.getTime() - (n - 1) * 86_400_000), to };
 }
 
 export function dayRange(from: Date, to: Date): Date[] {
@@ -199,13 +203,20 @@ export function timeInZone(value: Date | string, timeZone: string): string {
   arrived at 2am would otherwise render as "22h ago" and look broken. Day
   granularity is the truth the data actually carries.
 */
-export function relativeDay(d: Date | string, now: Date = new Date()): string {
-  const then = businessDay(d);
-  const days = Math.round((startOfDay(now).getTime() - then.getTime()) / 86_400_000);
+export function relativeDay(d: Date, timeZone: string, now: Date = new Date()): string {
+  const day = (x: Date) => businessDayFromIso(dayKeyInZone(x, timeZone));
+  const then = day(d);
+  const days = Math.round((day(now).getTime() - then.getTime()) / 86_400_000);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return `${days}d ago`;
-  return fmtDate(then, "MMM d");
+  return fmtBusinessDate(then, "MMM d");
+}
+
+/** A date and time where the business is, e.g. "Dec 21, 2026, 8:15pm". For real instants, never business dates. */
+export function fmtInstant(d: Date, timeZone: string, withTime = true): string {
+  const day = fmtBusinessDate(dayKeyInZone(d, timeZone));
+  return withTime ? `${day}, ${timeInZone(d, timeZone)}` : day;
 }
 
 /** The instant the current calendar day began in the given timezone. */
@@ -252,4 +263,19 @@ export function businessDaysWindow(first: Date, last: Date, timeZone: string): {
     start: instantFromWallTime(`${iso(first)}T00:00`, timeZone),
     end: new Date(instantFromWallTime(`${iso(next)}T00:00`, timeZone).getTime() - 1),
   };
+}
+
+/** A sortable date and time in a named zone, e.g. "2026-12-05 15:42". For exports. */
+export function stampInZone(value: Date, timeZone: string): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(value).map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
+/** Today on the device in hand, for a date field's default. (The UTC date is tomorrow all evening.) */
+export function deviceTodayIso(): string {
+  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }

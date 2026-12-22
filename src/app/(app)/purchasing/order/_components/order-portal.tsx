@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Minus, Plus, Search, Share, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, formatUnitCost, lineTotalCents } from "@/lib/money";
 import { fmtBusinessDate } from "@/lib/date";
 import { useDraftState, clearDraft } from "@/lib/use-draft";
 import { toast } from "@/components/ui/use-toast";
@@ -24,7 +24,7 @@ const qtyFmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).re
 
 function csvCell(v: string | number) {
   let s = String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // never a formula in Excel
+  if (/^(?!-?\d+(\.\d+)?$)[=+\-@\t\r]/.test(s)) s = `'${s}`; // never a formula in Excel
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -37,7 +37,7 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
 
   const suppliers = React.useMemo(() => [...new Set(items.map((i) => i.supplierName))], [items]);
   const chosen = items.filter((i) => (qty[i.ingredientId] ?? 0) > 0);
-  const estimate = chosen.reduce((a, i) => a + Math.round(qty[i.ingredientId] * i.lastUnitCostCents), 0);
+  const estimate = chosen.reduce((a, i) => a + lineTotalCents(qty[i.ingredientId], i.lastUnitCostCents), 0);
 
   const query = q.trim().toLowerCase();
   const visible = items.filter(
@@ -64,7 +64,7 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
     const header = ["Supplier", "Item", "SKU", "Quantity", "Unit", "Last price", "Estimate"];
     const rows = chosen.map((i) => [
       i.supplierName, i.name, i.sku ?? "", qtyFmt(qty[i.ingredientId]), i.unit,
-      (i.lastUnitCostCents / 100).toFixed(2), ((qty[i.ingredientId] * i.lastUnitCostCents) / 100).toFixed(2),
+      formatUnitCost(i.lastUnitCostCents).replace(/[$,]/g, ""), (lineTotalCents(qty[i.ingredientId], i.lastUnitCostCents) / 100).toFixed(2),
     ]);
     const csv = [header, ...rows, [], ["", "", "", "", "", "Total", (estimate / 100).toFixed(2)], ...(note ? [[], ["Note", note]] : [])]
       .map((r) => r.map(csvCell).join(","))
@@ -137,7 +137,7 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
 
       {groups.map((g) => (
         <section key={g.name} aria-label={g.name}>
-          <h2 className="mb-1 px-1 text-[11px] font-medium tracking-[0.04em] text-muted-foreground/80">{g.name}</h2>
+          <h2 className="mb-1 px-1 text-[11px] font-medium tracking-[0.04em] text-muted-foreground">{g.name}</h2>
           <ul className="rounded-3xl bg-card px-4 [&>li+li]:border-t [&>li+li]:border-border-soft/50">
             {g.rows.map((i) => {
               const n = qty[i.ingredientId] ?? 0;
@@ -147,7 +147,7 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-medium leading-snug">{i.name}</div>
                     <div className="mt-1 truncate text-xs text-muted-foreground">
-                      {formatMoney(i.lastUnitCostCents)}/{i.unit} · last {qtyFmt(i.lastQty)} on {fmtBusinessDate(i.lastBoughtAt, "MMM d")}
+                      {formatUnitCost(i.lastUnitCostCents)}/{i.unit} · last {qtyFmt(i.lastQty)} on {fmtBusinessDate(i.lastBoughtAt, "MMM d")}
                       {low && <span className="text-warning-ink"> · low</span>}
                     </div>
                   </div>
@@ -184,7 +184,7 @@ export function OrderPortal({ items, businessName, todayIso }: { items: Orderabl
 
       {chosen.length > 0 && (
         <label className="block">
-          <span className="mb-1 block px-1 text-[11px] font-medium tracking-[0.04em] text-muted-foreground/80">Note for the supplier</span>
+          <span className="mb-1 block px-1 text-[11px] font-medium tracking-[0.04em] text-muted-foreground">Note for the supplier</span>
           <textarea
             value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Delivery day, substitutions…"
             className="w-full rounded-2xl border-0 bg-muted/60 px-4 py-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50"

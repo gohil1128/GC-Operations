@@ -73,7 +73,7 @@ export default async function ReportsPage() {
             <BreakdownToggle label="How this is worked out" className="-mx-1 max-w-prose">
               <p className="px-1 pb-2 text-xs leading-relaxed text-muted-foreground">
                 Sales minus supplier invoices, labor, expenses and event fees. Each item counts toward the
-                event it is tagged to (labor uses the event&apos;s dates); invoices tagged &quot;All events&quot; are
+                event it is tagged to (labor uses the event&apos;s dates, split when two events share a day); invoices tagged &quot;All events&quot; are
                 split evenly across events. The total at the top covers everything, including untagged items.
                 Tips are shown for reference — they belong to staff, not profit.
               </p>
@@ -107,10 +107,10 @@ export default async function ReportsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0">
-              <CardTitle>Weekly trend (4w)</CardTitle>
+              <CardTitle>Last 4 weeks</CardTitle>
               <Button asChild variant="outline" size="sm"><a href="/api/exports/weekly"><Download className="h-3.5 w-3.5" /> CSV</a></Button>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="overflow-hidden rounded-b-[inherit] p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -125,8 +125,8 @@ export default async function ReportsPage() {
                     <TableRow key={i}>
                       <TableCell className="font-medium">{w.label}<div className="text-2xs text-muted-foreground">{w.from} – {w.to}</div></TableCell>
                       <TableCell className="text-right num">{formatMoney(w.netSalesCents)}</TableCell>
-                      <TableCell className="text-right num">{formatPercent(w.foodPct)}</TableCell>
-                      <TableCell className="text-right num">{formatPercent(w.laborPct)}</TableCell>
+                      <TableCell className="text-right num">{w.foodPct === null ? "—" : formatPercent(w.foodPct)}</TableCell>
+                      <TableCell className="text-right num">{w.laborPct === null ? "—" : formatPercent(w.laborPct)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -136,15 +136,15 @@ export default async function ReportsPage() {
 
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0">
-              <CardTitle>Supplier spend (30d) · invoices + POs</CardTitle>
+              <CardTitle>Supplier spend, last 30 days</CardTitle>
               <Button asChild variant="outline" size="sm"><a href="/api/exports/spend"><Download className="h-3.5 w-3.5" /> CSV</a></Button>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="overflow-hidden rounded-b-[inherit] p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Supplier</TableHead>
-                    <TableHead className="text-right">Orders</TableHead>
+                    <TableHead className="text-right">Bills</TableHead>
                     <TableHead className="text-right">Spend</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -157,7 +157,7 @@ export default async function ReportsPage() {
                     </TableRow>
                   ))}
                   {spend.length === 0 && (
-                    <TableRow><TableCell colSpan={3} className="text-center text-sm text-muted-foreground py-6">No POs in window.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={3} className="text-center text-sm text-muted-foreground py-6">No invoices or orders in the last 30 days.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -166,13 +166,13 @@ export default async function ReportsPage() {
 
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0">
-              <CardTitle>Labor performance</CardTitle>
+              <CardTitle>Labor, last 14 days</CardTitle>
               <Button asChild variant="outline" size="sm"><Link href="/labor/report">Open</Link></Button>
             </CardHeader>
             <CardContent className="space-y-1 text-sm">
-              <div className="flex justify-between"><span className="text-muted-foreground">Labor %</span><span className="num">{formatPercent(labor.laborPct)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Labor %</span><span className="num">{labor.laborPct === null ? "—" : formatPercent(labor.laborPct)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Scheduled hrs</span><span className="num">{labor.totalScheduledHours.toFixed(1)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Actual hrs</span><span className="num">{labor.totalActualHours.toFixed(1)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Clocked hrs</span><span className="num">{labor.totalActualHours === null ? "—" : labor.totalActualHours.toFixed(1)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Total cost</span><span className="num">{formatMoney(labor.totalCostCents)}</span></div>
             </CardContent>
           </Card>

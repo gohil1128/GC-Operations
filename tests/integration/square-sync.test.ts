@@ -42,7 +42,7 @@ function sale(day: string, over: Partial<SquareOrder> = {}): SquareOrder {
 }
 
 function fakeSquare(orders: SquareOrder[], opts: { pageSize?: number; failWith?: Error } = {}) {
-  const calls = { search: 0, categories: 0 };
+  const calls = { search: 0, categories: 0, byId: [] as string[] };
   const client: SquareClient = {
     async merchant() { return { id: "M1", name: "God's Chai" }; },
     async locations() { return [{ id: "L1", name: "Stall", status: "ACTIVE", timezone: TZ, currency: "CAD" }]; },
@@ -57,6 +57,7 @@ function fakeSquare(orders: SquareOrder[], opts: { pageSize?: number; failWith?:
       const page = inWindow.slice(from, from + size);
       return { orders: page, cursor: from + size < inWindow.length ? String(from + size) : undefined };
     },
+    async ordersById(ids) { calls.byId.push(...ids); return orders.filter((o) => ids.includes(o.id)); },
     async categoriesFor(ids) {
       calls.categories++;
       return new Map(ids.filter((i) => i === "var-chai").map((i) => [i, "Hot Chai"]));
@@ -311,5 +312,95 @@ describe("one day on its own", () => {
     const r = await syncConnection(ids.connectionId, "manual", deps, { onlyDay: addDaysIso(today, 2) });
     expect(r.note).toMatch(/not happened/);
     expect(calls.search).toBe(0);
+  });
+});
+
+describe("the sales log", () => {
+  const lines = () => db.saleLine.findMany({ where: { locationId: ids.locationId }, orderBy: [{ soldAt: "asc" }, { lineKey: "asc" }] });
+  const importDay = (iso: string, over: Record<string, unknown> = {}) => db.dailySales.create({
+    data: { locationId: ids.locationId, businessDate: businessDayFromIso(iso), netSalesCents: 99999, source: "POS", createdAt: new Date(`${addDaysIso(iso, 2)}T12:00:00Z`), ...over },
+  });
+
+  it("stamps each line with when it sold, and keeps when it was first recorded", async () => {
+    const d = addDaysIso(today, -1);
+    const { deps } = fakeSquare([sale(d, { id: "a" })]);
+    await sync(deps);
+    const [first] = await lines();
+    expect(first).toMatchObject({ itemName: "Masala Chai", qty: 1, netSalesCents: 500, orderId: "a" });
+    expect(first.soldAt.toISOString()).toBe(at(d));
+    const early = new Date("2026-01-01T00:00:00Z");
+    await db.saleLine.updateMany({ where: { locationId: ids.locationId }, data: { recordedAt: early } });
+    await sync(deps);
+    const again = await lines();
+    expect(again).toHaveLength(1);
+    expect(again[0].recordedAt).toEqual(early);
+  });
+
+  it("fills in older imported days without touching their totals, only for days the app has", async () => {
+    const old = addDaysIso(today, -60), older = addDaysIso(today, -90), missing = addDaysIso(today, -70);
+    await importDay(old);
+    await importDay(older, { source: "MANUAL" });
+    const { deps } = fakeSquare([sale(old), sale(older), sale(missing)]);
+    const r = await sync(deps);
+    expect(r).toMatchObject({ logDaysAdded: 2, logPending: false });
+    const got = await lines();
+    expect(got.map((l) => l.soldAt.toISOString())).toEqual([at(older), at(old)]);
+    expect(got[1].recordedAt.toISOString()).toBe(new Date(`${addDaysIso(old, 2)}T12:00:00Z`).toISOString());
+    expect(await dayRow(old)).toMatchObject({ netSalesCents: 99999 });
+    expect(await dayRow(older)).toMatchObject({ netSalesCents: 99999, source: "MANUAL" });
+    expect((await conn()).saleLogFromDay).toBe(older);
+  });
+
+  it("picks up where it stopped when a run is out of time", async () => {
+    const old = addDaysIso(today, -60);
+    await importDay(old);
+    const { deps } = fakeSquare([sale(old)]);
+    let calls = 0;
+    const t0 = Date.now();
+    // Time runs out partway through the older days.
+    const r = await sync({ ...deps, now: () => new Date(t0 + (calls++ > 8 ? 60_000 : 0)) });
+    expect(r.logPending).toBe(true);
+    expect(await lines()).toHaveLength(0);
+    const r2 = await sync(deps);
+    expect(r2.logPending).toBe(false);
+    expect(await lines()).toHaveLength(1);
+  });
+});
+
+describe("refunds and categories", () => {
+  it("takes a refund off the card total when it comes as its own order", async () => {
+    // The shape Square really sends: the return names the payment, not how it was made.
+    const sold = addDaysIso(today, -12), back = addDaysIso(today, -1);
+    const line = { name: "Original Masala", quantity: "2", base_price_money: $(1799), total_money: $(3814), total_tax_money: $(216) };
+    const { deps, calls } = fakeSquare([
+      sale(sold, { id: "sale-1", line_items: [line], tenders: [{ id: "pay-1", type: "CARD", amount_money: $(3814) }], total_tip_money: $(0) }),
+      sale(back),
+      { id: "ret-1", state: "COMPLETED", closed_at: at(back, 16), returns: [{ return_line_items: [line] }],
+        refunds: [{ id: "r1", transaction_id: "sale-1", tender_id: "pay-1", amount_money: $(3814), status: "APPROVED" }] },
+    ]);
+    await db.cashClose.create({ data: { locationId: ids.locationId, businessDate: businessDayFromIso(back), openingCents: 0, closingCents: 0, expectedCents: 0, overShortCents: 0, closedById: ids.userId } });
+    await sync(deps);
+    expect(calls.byId).toEqual(["sale-1"]);
+    const close = await db.cashClose.findFirstOrThrow({ where: { locationId: ids.locationId } });
+    // One $6.65 card sale, less $38.14 given back to a card.
+    expect(close.creditCents).toBe(665 - 3814);
+    expect(await dayRow(back)).toMatchObject({ netSalesCents: 500 - 3598, guestCount: 1 });
+  });
+
+  it("files an item where the owner put it, on new days too", async () => {
+    const d = addDaysIso(today, -1);
+    await db.salesItem.create({ data: { locationId: ids.locationId, businessDate: businessDayFromIso(addDaysIso(today, -40)), itemName: "Masala Chai", category: "House blend", qty: 1, netSalesCents: 500 } });
+    const { deps } = fakeSquare([sale(d)]);
+    await sync(deps);
+    expect((await items(d))[0].category).toBe("House blend");
+  });
+
+  it("leaves gift cards out of sales, and replaces a typed day only when told and only when it has the sales", async () => {
+    const d = addDaysIso(today, -1), empty = addDaysIso(today, -2);
+    for (const day of [d, empty]) await db.dailySales.create({ data: { locationId: ids.locationId, businessDate: businessDayFromIso(day), netSalesCents: 50000, source: "MANUAL" } });
+    const { deps } = fakeSquare([sale(d), sale(d, { line_items: [{ name: "Gift card", quantity: "1", item_type: "GIFT_CARD", total_money: $(5000) }] })]);
+    await syncConnection(ids.connectionId, "manual", deps, { replaceDays: [d, empty] });
+    expect(await dayRow(d)).toMatchObject({ netSalesCents: 500, source: "POS" });
+    expect(await dayRow(empty)).toMatchObject({ netSalesCents: 50000, source: "MANUAL" });
   });
 });

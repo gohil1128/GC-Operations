@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/scope";
 import { writeAudit } from "@/lib/audit";
-import { toCents } from "@/lib/money";
+import { toUnitCents } from "@/lib/money";
+import { convertUnits } from "@/lib/units";
 import { ingredientSchema, newCountSchema, wasteSchema } from "./schemas";
 import { requireCan } from "@/lib/auth";
 import { ownedId, requiredOwnedId, assertAllOwned } from "@/lib/ownership";
@@ -34,8 +35,8 @@ export async function createIngredientAction(formData: FormData) {
       reorderPoint: parsed.reorderPoint,
       reorderQty: parsed.reorderQty,
       supplierId: await ownedId("supplier", scope.businessId, parsed.supplierId) || null,
-      lastCostCents: toCents(parsed.lastCostDollars),
-      avgCostCents: toCents(parsed.lastCostDollars),
+      lastCostCents: toUnitCents(parsed.lastCostDollars),
+      avgCostCents: toUnitCents(parsed.lastCostDollars),
     },
   });
   await writeAudit({ businessId: scope.businessId, userId: scope.userId, action: "ingredient.create", entityType: "Ingredient", entityId: created.id, diff: { name: created.name } });
@@ -66,7 +67,22 @@ export async function updateIngredientAction(id: string, formData: FormData) {
   const onHandRaw = formData.get("onHand");
   const onHandNext = onHandRaw !== null && String(onHandRaw).trim() !== "" ? Number(onHandRaw) : null;
   const onHandDelta =
-    onHandNext !== null && isFinite(onHandNext) && onHandNext >= 0 ? onHandNext - existing.onHand : 0;
+    onHandNext !== null && isFinite(onHandNext) && onHandNext >= 0 && Math.abs(onHandNext - existing.onHand) >= 0.0005 ? onHandNext - existing.onHand : 0;
+
+  /*
+    Changing the stock unit re-expresses what is there; it does not change how
+    much there is or what it is worth. 10 kg at $12.00/kg becomes 10,000 g at
+    $0.012/g — it used to become 10 g at $12.00/g, and every recipe using it
+    cost a thousand times too much. Any figure typed in the same save is taken
+    as already in the new unit. Units that do not convert (bag → g) are left
+    for the person to re-enter.
+  */
+  const factor = parsed.unit !== existing.unit ? convertUnits(1, existing.unit, parsed.unit) : null;
+  const perUnit = (c: number) => (factor ? Math.round((c / factor) * 1e8) / 1e8 : c);
+  const amount = (typed: number, was: number) => (factor && typed === was ? was * factor : typed);
+  const typedCost = toUnitCents(parsed.lastCostDollars);
+  const costTyped = Math.abs(typedCost - existing.lastCostCents) > 1e-6;
+  const onHandTyped = onHandDelta !== 0;
 
   await prisma.$transaction(async (tx) => {
     await tx.ingredient.update({
@@ -76,16 +92,18 @@ export async function updateIngredientAction(id: string, formData: FormData) {
         sku: parsed.sku || null,
         category: parsed.category || null,
         unit: parsed.unit,
-        parLevel: parsed.parLevel,
-        reorderPoint: parsed.reorderPoint,
-        reorderQty: parsed.reorderQty,
-        supplierId: await ownedId("supplier", scope.businessId, parsed.supplierId) || null,
-        lastCostCents: toCents(parsed.lastCostDollars),
+        parLevel: amount(parsed.parLevel, existing.parLevel),
+        reorderPoint: amount(parsed.reorderPoint, existing.reorderPoint),
+        reorderQty: amount(parsed.reorderQty, existing.reorderQty),
+        // Only when the form has the field: the edit form does not, and saving
+        // it used to take the supplier off every ingredient it touched.
+        ...(formData.has("supplierId") ? { supplierId: await ownedId("supplier", scope.businessId, parsed.supplierId) || null } : {}),
+        lastCostCents: costTyped ? typedCost : perUnit(existing.lastCostCents),
         // A cost typed in here is a correction, and every costing figure
         // (recipes, margins, variance, stock value) reads the average — so a
         // changed cost resets it, or the fix would never show anywhere.
-        ...(toCents(parsed.lastCostDollars) !== existing.lastCostCents ? { avgCostCents: toCents(parsed.lastCostDollars) } : {}),
-        ...(onHandDelta !== 0 ? { onHand: onHandNext! } : {}),
+        avgCostCents: costTyped ? typedCost : perUnit(existing.avgCostCents),
+        ...(onHandTyped ? { onHand: onHandNext! } : factor ? { onHand: existing.onHand * factor } : {}),
       },
     });
     if (onHandDelta !== 0) {
@@ -94,9 +112,9 @@ export async function updateIngredientAction(id: string, formData: FormData) {
           locationId: scope.locationId,
           ingredientId: id,
           type: "ADJUSTMENT",
-          qty: onHandDelta,
+          qty: factor ? onHandNext! - existing.onHand * factor : onHandDelta,
           unit: parsed.unit,
-          unitCostCents: existing.avgCostCents,
+          unitCostCents: perUnit(existing.avgCostCents),
           sourceType: "ADJUST",
           note: `On-hand set to ${onHandNext} ${parsed.unit} via edit`,
         },
@@ -227,7 +245,7 @@ export async function quickCreateIngredientAction(input: {
   const unit = input.unit.trim();
   if (!name) throw new Error("Name is required");
   if (!unit) throw new Error("Unit is required");
-  const lastCostCents = toCents(input.lastCostDollars ?? 0);
+  const lastCostCents = toUnitCents(input.lastCostDollars ?? 0);
   const created = await prisma.ingredient.create({
     data: {
       businessId: scope.businessId,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus, FileText } from "lucide-react";
 import { requireCapability } from "@/lib/scope";
+import { locationTimezone } from "@/lib/location-tz";
 import { listPurchaseOrders } from "@/modules/purchasing/queries";
 import { PageHeader } from "@/components/page-header";
 import { TableOnDesktop, MobileList, MobileRow, MobileField, MobileEmpty } from "@/components/mobile-list";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
-import { fmtDate } from "@/lib/date";
+import { fmtInstant, fmtBusinessDate as fmtDate } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ const statusVariant = (s: string) =>
 
 export default async function PurchasingPage() {
   const scope = await requireCapability("purchasing");
+  const tz = await locationTimezone(scope.locationId);
   const pos = await listPurchaseOrders(scope.locationId);
   return (
     <div>
@@ -55,7 +57,7 @@ export default async function PurchasingPage() {
                   </TableCell>
                   <TableCell>{p.supplier.name}</TableCell>
                   <TableCell><Badge variant={statusVariant(p.status) as any}>{p.status}</Badge></TableCell>
-                  <TableCell className="text-muted-foreground">{fmtDate(p.orderedAt)}</TableCell>
+                  <TableCell className="text-muted-foreground">{fmtInstant(p.orderedAt, tz, false)}</TableCell>
                   <TableCell className="text-muted-foreground">{p.expectedAt ? fmtDate(p.expectedAt) : "—"}</TableCell>
                   <TableCell className="text-right num">{p.items.length}</TableCell>
                   <TableCell className="text-right num">{formatMoney(p.totalCents)}</TableCell>
@@ -79,7 +81,7 @@ export default async function PurchasingPage() {
                 meta={formatMoney(p.totalCents)}
                 badges={<Badge variant={statusVariant(p.status) as any}>{p.status}</Badge>}
               >
-                <MobileField label="Ordered" value={fmtDate(p.orderedAt)} />
+                <MobileField label="Ordered" value={fmtInstant(p.orderedAt, tz, false)} />
                 <MobileField label="Expected" value={p.expectedAt ? fmtDate(p.expectedAt) : "—"} />
                 <MobileField label="Items" value={p.items.length} />
                 <MobileField label="Created by" value={p.createdBy.name} />

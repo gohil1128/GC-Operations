@@ -236,7 +236,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
               <span
                 role="cell"
                 {...cellProps("overall")}
-                className="display-num text-right text-base font-bold"
+                className={cn("display-num text-right text-base font-bold", signTone(overall.profitCents))}
               >
                 {formatMoney(overall.profitCents, { signed: true })}
               </span>
@@ -308,7 +308,7 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
             summary={
               <>
                 {c.key === "overall" ? (
-                  <span aria-hidden className="grid h-8 min-w-8 place-items-center rounded-[12px] bg-foreground px-1 text-[10px] font-bold text-background">ALL</span>
+                  <span aria-hidden className="grid h-8 min-w-8 place-items-center rounded-[12px] bg-foreground px-1 text-[11px] font-bold text-background">ALL</span>
                 ) : (
                   <EventMark name={c.name} size="md" />
                 )}
@@ -326,11 +326,11 @@ export function PnlStatement({ columns }: { columns: PnlColumn[] }) {
           >
             <dl className="num space-y-2 text-[13px]">
               <MobileLine label="Net sales" value={money(c.netSalesCents)} strong />
-              {c.cogsCents > 0 && <MobileLine label="Cost of goods" value={neg(c.cogsCents)} muted />}
-              {c.cogsCents > 0 && <MobileLine label="Gross profit" value={formatMoney(c.grossProfitCents)} strong />}
-              {c.laborCents > 0 && <MobileLine label="Labor" value={neg(c.laborCents)} muted />}
-              {c.opexCents > 0 && <MobileLine label="Operating expenses" value={neg(c.opexCents)} muted />}
-              {c.feeCents > 0 && <MobileLine label="Event fees" value={neg(c.feeCents)} muted />}
+              {c.cogsCents !== 0 && <MobileLine label="Cost of goods" value={neg(c.cogsCents)} muted />}
+              {c.cogsCents !== 0 && <MobileLine label="Gross profit" value={formatMoney(c.grossProfitCents)} strong />}
+              {c.laborCents !== 0 && <MobileLine label="Labor" value={neg(c.laborCents)} muted />}
+              {c.opexCents !== 0 && <MobileLine label="Operating expenses" value={neg(c.opexCents)} muted />}
+              {c.feeCents !== 0 && <MobileLine label="Event fees" value={neg(c.feeCents)} muted />}
               {c.cogsCents + c.laborCents + c.opexCents + c.feeCents === 0 && <MobileLine label="No costs recorded" value="" muted />}
               <MobileLine label="Tips (staff, not in profit)" value={money(c.tipsCents)} muted />
             </dl>

@@ -63,8 +63,9 @@ export async function GET(req: NextRequest) {
       // A first connection reads the last month. Further back is a button,
       // because it rewrites days the owner may have imported by CSV.
       create: { businessId: scope.businessId, ...data, syncedThroughDay: addDaysIso(todayIsoIn(timezone), -INITIAL_LOOKBACK_DAYS) },
-      // Reconnecting keeps its place, so nothing is skipped or re-read needlessly.
-      update: data,
+      // Reconnecting keeps its place, so nothing is skipped or re-read needlessly —
+      // unless sales now go to another location, which has read nothing yet.
+      update: { ...data, ...(existing && existing.locationId !== scope.locationId ? { syncedThroughDay: addDaysIso(todayIsoIn(timezone), -INITIAL_LOOKBACK_DAYS), saleLogFromDay: null } : {}) },
     });
 
     // A different Square account replacing the old one: revoke the old grant.

@@ -1,5 +1,5 @@
 import { EXPORTS, findExport } from "@/modules/exports/registry";
-import { shape, type Query, type Table } from "./shape";
+import { shape, type Query, type Sums, type Table } from "./shape";
 export { renderReport, type ReportFile, type ReportSection } from "./shape";
 import type { Scope } from "@/lib/scope";
 
@@ -20,6 +20,43 @@ export const DATASET_KEYS = EXPORTS.map((e) => e.key) as [string, ...string[]];
 export const DATASET_GUIDE = EXPORTS.map((e) => `${e.key}=${e.label}`).join("; ")
   + ". Premix bags: sales-items, search \"premix\".";
 
+/*
+  What adds up in each dataset. Declared, not guessed from the column's name or
+  its contents: guessing summed invoice numbers, counted a purchase order's
+  total once per line, doubled the P&L with its own Overall row, and left the
+  price of equipment out for being called a price.
+*/
+const SUMS: Record<string, readonly string[]> = {
+  sales: ["netSales", "tax", "tips", "transactions"],
+  // An order with three items is one transaction on each: not added.
+  "sales-items": ["qty", "netSales", "tax"],
+  "sales-log": ["qty", "netSales", "tax"],
+  weekly: ["netSales"],
+  pnl: ["transactions", "netSales", "costOfGoods", "grossProfit", "labor", "operatingExpenses", "eventFees", "profit", "tips"],
+  invoices: ["itemCount", "subtotal", "gst", "pst", "shipping", "rebate", "total"],
+  "invoice-items": ["lineTotal"],
+  "purchase-orders": ["lineTotal"],
+  spend: ["orders", "spend"],
+  capital: ["purchasePrice", "monthlyDepreciation", "depreciationToDate", "netBookValue"],
+  expenses: ["amount"],
+  cash: ["cash", "card", "closing", "deposit", "paidIn", "paidOut", "expected", "overShort"],
+  payouts: ["amount"],
+  ingredients: ["onHandValue"],
+  "inventory-counts": ["varianceCost"],
+  variance: ["varianceCost"],
+  labor: ["scheduledHours", "actualHours", "cost"],
+  events: ["fee"],
+};
+
+function sumsFor(q: Query): Sums {
+  // One event's ledger mixes money in and money out, and lists the same sales by
+  // day and by item: it only adds up section by section.
+  if (q.dataset === "event-summary") return { columns: q.group_by === "section" ? ["quantity", "amount"] : [] };
+  // Amounts of one ingredient or one currency add up; a mix of them does not.
+  const extra = q.dataset === "invoice-items" && q.group_by === "ingredient" ? ["qty"] : q.dataset === "vendors" && q.group_by === "currency" ? ["monthlyFee"] : [];
+  return { columns: [...(SUMS[q.dataset] ?? []), ...extra], isTotal: q.dataset === "pnl" ? (r) => r.column === "Overall" : undefined };
+}
+
 /** Read a dataset as this person, honouring the same locks as the download. */
 export async function readDataset(scope: Scope, q: Query): Promise<Table> {
   const def = findExport(q.dataset);
@@ -36,6 +73,6 @@ export async function readDataset(scope: Scope, q: Query): Promise<Table> {
     sp.set("event", q.event);
   }
   const { columns, rows } = await def.build({ scope, sp });
-  return shape(columns, rows, q.dataset === "event-summary" ? { ...q, event: undefined } : q);
+  return shape(columns, rows, q.dataset === "event-summary" ? { ...q, event: undefined } : q, sumsFor(q));
 }
 

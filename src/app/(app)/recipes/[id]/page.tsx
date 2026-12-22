@@ -7,7 +7,8 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney, formatPercent, safeDivide } from "@/lib/money";
+import { formatMoney, formatPercent } from "@/lib/money";
+import { foodCost } from "@/modules/recipes/food-cost";
 import { BomEditor } from "../_components/bom-editor";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +18,8 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ i
   const scope = await requireCapability("inventory");
   const [r, ings] = await Promise.all([getRecipe(scope.businessId, id), listIngredientsForPicker(scope.businessId)]);
   if (!r) notFound();
-  const pct = safeDivide(r.plateCostCents / (r.yieldQty > 0 ? r.yieldQty : 1), r.menuPriceCents) * 100;
-  const tone = pct > 35 ? "danger" : pct > 30 ? "warning" : "success";
+  const fc = foodCost(r);
+  const each = Math.round(fc.unitCents);
   return (
     <div>
       <PageHeader
@@ -33,16 +34,16 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ i
           <CardHeader><CardTitle>Costing</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
             <Row label="Menu price" value={formatMoney(r.menuPriceCents)} />
-            <Row label="Plate cost" value={formatMoney(r.plateCostCents)} />
-            <Row label={r.yieldQty > 1 ? `Cost per unit (batch of ${r.yieldQty})` : "Cost per unit"} value={formatMoney(Math.round(r.plateCostCents / (r.yieldQty > 0 ? r.yieldQty : 1)))} />
-            <Row label="Margin per unit" value={formatMoney(r.menuPriceCents - Math.round(r.plateCostCents / (r.yieldQty > 0 ? r.yieldQty : 1)))} />
-            <Row label="Food cost %" value={<Badge variant={tone as any}>{formatPercent(pct)}</Badge>} />
+            {r.yieldQty > 1 && <Row label={`Batch of ${r.yieldQty}`} value={formatMoney(r.plateCostCents)} />}
+            <Row label="Cost each" value={formatMoney(each)} />
+            <Row label="Margin each" value={fc.pct === null ? "—" : formatMoney(r.menuPriceCents - each)} />
+            <Row label="Food cost" value={<Badge variant={fc.tone}>{fc.pct === null ? fc.why : formatPercent(fc.pct)}</Badge>} />
             <Row label="Status" value={r.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="muted">Inactive</Badge>} />
           </CardContent>
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader><CardTitle>Bill of materials</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Ingredients</CardTitle></CardHeader>
           <CardContent>
             <BomEditor
               recipeId={r.id}
@@ -53,8 +54,9 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ i
                 unit: ri.unit,
                 qty: ri.qty,
                 avgCostCents: ri.ingredient.avgCostCents,
+                conversions: ri.ingredient.conversions.map((c) => ({ fromUnit: c.fromUnit, toUnit: c.toUnit, factor: c.factor })),
               }))}
-              catalog={ings.map((i) => ({ id: i.id, name: i.name, unit: i.unit, avgCostCents: i.avgCostCents }))}
+              catalog={ings.map((i) => ({ id: i.id, name: i.name, unit: i.unit, avgCostCents: i.avgCostCents, conversions: i.conversions }))}
             />
           </CardContent>
         </Card>

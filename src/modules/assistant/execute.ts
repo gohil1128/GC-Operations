@@ -5,6 +5,7 @@ import type { Scope } from "@/lib/scope";
 import { writeAudit } from "@/lib/audit";
 import { businessDayFromIso } from "@/lib/date";
 import { createInvoiceAction, deleteInvoiceAction } from "@/modules/invoices/actions";
+import { applySquareToClose } from "@/modules/cash/square-close";
 import { createEmployeeAction } from "@/modules/labor/actions";
 import { inviteUserAction } from "@/modules/users/actions";
 import type { PendingAction } from "./signing";
@@ -70,18 +71,22 @@ export async function executePending(action: PendingAction, scope: Scope): Promi
         }
         const data = {
           netSalesCents: Math.round(action.netSales * 100), taxCents: Math.round(action.tax * 100), tipsCents: Math.round(action.tips * 100),
-          guestCount: action.transactions, eventId: action.eventId, source: "MANUAL" as const,
+          guestCount: action.transactions, source: "MANUAL" as const,
         };
+        // No event named means leave the day's event alone (or take the cash
+        // close's, for a new day) — not take it off the event it is on.
+        const close = await prisma.cashClose.findUnique({ where: { locationId_businessDate: { locationId: scope.locationId, businessDate } }, select: { eventId: true } });
         // Hand-entered: MANUAL, which the Square sync leaves alone. Item rows
         // from an earlier import would no longer add up to this day, so they go.
-        await prisma.$transaction([
-          prisma.dailySales.upsert({
+        await prisma.$transaction(async (tx) => {
+          await tx.dailySales.upsert({
             where: { locationId_businessDate: { locationId: scope.locationId, businessDate } },
-            create: { locationId: scope.locationId, businessDate, ...data },
-            update: data,
-          }),
-          prisma.salesItem.deleteMany({ where: { locationId: scope.locationId, businessDate } }),
-        ]);
+            create: { locationId: scope.locationId, businessDate, ...data, eventId: action.eventId ?? close?.eventId ?? null },
+            update: { ...data, ...(action.eventId ? { eventId: action.eventId } : {}) },
+          });
+          await tx.salesItem.deleteMany({ where: { locationId: scope.locationId, businessDate } });
+          await applySquareToClose(tx, { locationId: scope.locationId, businessDate, netCents: data.netSalesCents, cardCents: null });
+        });
         await writeAudit({ businessId: scope.businessId, userId: scope.userId, action: "sales.manual", entityType: "DailySales", diff: { date: action.date, netSalesCents: data.netSalesCents, via: "assistant" } });
         for (const p of ["/dashboard", "/sales", "/reports", "/events"]) revalidatePath(p);
         return { ok: true, message: `Sales for ${action.date} saved.`, href: "/sales" };

@@ -489,7 +489,7 @@ function DockGlyph({ Icon, active }: { Icon: React.ComponentType<{ className?: s
 
 function DockLabel({ active, children }: { active: boolean; children: React.ReactNode }) {
   return (
-    <span className={cn("dock-label max-w-full truncate text-[10.5px] leading-none", active ? "font-semibold text-foreground" : "font-medium text-foreground/70")}>
+    <span className={cn("dock-label max-w-full truncate text-[11px] leading-none", active ? "font-semibold text-foreground" : "font-medium text-foreground/70")}>
       {children}
     </span>
   );

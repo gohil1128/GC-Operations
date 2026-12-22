@@ -145,7 +145,7 @@ export function Sidebar({
             href="/settings/integrations"
             className="lg-press flex items-center gap-3 rounded-xl px-3 py-3 text-[13.5px] text-secondary-foreground hover:bg-foreground/[0.04]"
           >
-            <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md bg-espresso text-[10px] font-bold text-espresso-foreground">
+            <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md bg-espresso text-[11px] font-bold text-espresso-foreground">
               Sq
             </span>
             Square POS
