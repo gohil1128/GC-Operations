@@ -163,7 +163,7 @@ export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
 
           <p className="mt-5 text-center text-xs text-muted-foreground">
             Already have an account?{" "}
-            <Link href="/login" className="text-brand-ink hover:underline">Sign in</Link>
+            <Link href="/login?own=1" className="text-brand-ink hover:underline">Sign in</Link>
           </p>
         </div>
       </main>

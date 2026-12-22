@@ -31,7 +31,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           Password set. You can sign in with it now.
         </p>
         <Link
-          href="/login"
+          href="/login?own=1"
           className="flex h-12 w-full items-center justify-center rounded-2xl bg-highlight text-sm font-medium text-highlight-foreground"
         >
           Go to sign in

@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 import { authConfig } from "@/lib/auth.config";
+import { hubInsteadOfLogin, hubOpen } from "@/modules/hub/links";
 
 // The manifest and service-worker script MUST be publicly readable: a manifest
 // is fetched with credentials omitted (so an auth redirect yields login HTML and
@@ -37,11 +38,19 @@ const PUBLIC_EXACT = new Set([
 const PUBLIC_PREFIXES = ["/api/auth/"];
 
 export default NextAuth(authConfig).auth((req) => {
-  const { pathname } = req.nextUrl;
+  const { pathname, search, searchParams } = req.nextUrl;
+  // Only page visits: a form post to /login is the form itself being used.
+  const visit = req.method === "GET" && !pathname.startsWith("/api/");
+  if (visit && pathname === "/login") {
+    const hub = hubInsteadOfLogin(searchParams);
+    if (hub) return NextResponse.redirect(hub);
+  }
   if (PUBLIC_EXACT.has(pathname) || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) {
     return NextResponse.next();
   }
   if (!req.auth) {
+    const hub = visit ? hubOpen(pathname + search) : null;
+    if (hub) return NextResponse.redirect(hub);
     const url = new URL("/login", req.url);
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);

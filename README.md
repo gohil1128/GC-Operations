@@ -99,6 +99,9 @@ prisma/
 signed in. To connect it, set `HUB_PUBLIC_KEY` to the key shown in the hub under Settings, Apps. The key is not a secret:
 it can check that a pass came from the hub, not make one. Without it both endpoints refuse everything.
 
+Set `HUB_URL` to the hub's address as well to make the hub the only sign-in: anyone signed out goes there and comes straight
+back. Add everyone who uses this app to the hub first. This app's own form stays at `/login?own=1` in case the hub is down.
+
 - `POST /api/hub/signin` takes a signed, one-minute pass and starts an ordinary session for the approved user with that email, in the home business only.
   It never creates an account.
 - `GET /api/hub/summary` returns sales, bills, cash and the next event, each only for roles that can open that page.

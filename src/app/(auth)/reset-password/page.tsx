@@ -45,7 +45,7 @@ export default async function ResetPasswordPage({
     <AuthCard
       title="Choose a new password"
       description={<>For {check.email}. This link works once and expires in an hour.</>}
-      footer={<Link href="/login" className="hover:underline">Back to sign in</Link>}
+      footer={<Link href="/login?own=1" className="hover:underline">Back to sign in</Link>}
     >
       <ResetPasswordForm token={token} />
     </AuthCard>
