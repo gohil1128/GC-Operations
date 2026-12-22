@@ -29,8 +29,6 @@ export const updateInvoiceTotalsSchema = z.object({
   invoiceDate: z.string().min(1),
   dateReceived: z.string().min(1),
   internalMemo: z.string().optional().nullable(),
-  eventId: z.string().optional().nullable(),
-  category: z.string().optional().nullable(),
 });
 
 export const addInvoiceItemSchema = z.object({

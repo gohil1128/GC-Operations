@@ -1,6 +1,6 @@
 import { shareOf } from "@/lib/split";
 import { prisma } from "@/lib/prisma";
-import { endOfDay, startOfDay, businessDaysWindow } from "@/lib/date";
+import { businessDaysWindow, dayKeyInZone } from "@/lib/date";
 import { pnlByEvent, type PnlColumn } from "@/modules/reports/queries";
 
 /*
@@ -28,8 +28,6 @@ export async function getEventDetail(businessId: string, locationId: string, eve
   const event = await prisma.event.findFirst({ where: { id: eventId, businessId } });
   if (!event) return null;
 
-  const from = startOfDay(event.startDate);
-  const to = endOfDay(event.endDate);
   const tz = (await prisma.business.findUnique({ where: { id: businessId }, select: { timezone: true } }))?.timezone ?? "UTC";
   // Shifts are real instants: take the event's days where the business is,
   // as the P&L does, so the page lists the same shifts the statement costs.
@@ -104,7 +102,7 @@ export async function getEventDetail(businessId: string, locationId: string, eve
         },
         orderBy: { start: "asc" },
       }),
-      prisma.event.findMany({ where: { businessId }, select: { id: true }, orderBy: [{ startDate: "asc" }, { id: "asc" }] }),
+      prisma.event.findMany({ where: { businessId }, select: { id: true, startDate: true, endDate: true }, orderBy: [{ startDate: "asc" }, { id: "asc" }] }),
       pnlByEvent(businessId, locationId),
     ]);
 
@@ -124,20 +122,28 @@ export async function getEventDetail(businessId: string, locationId: string, eve
 
   const shiftCost = (s: (typeof shifts)[number]) =>
     Math.round(((s.timeEntry?.actualMinutes ?? s.scheduledMinutes) / 60) * (s.hourlyRateCents ?? s.employee.hourlyRateCents));
+  // Split between the events that ran that day, exactly as the P&L does.
+  const windows = allEvents.map((e) => ({ id: e.id, ...businessDaysWindow(e.startDate, e.endDate, tz) }));
+  const shareOfShift = (s: (typeof shifts)[number]) => {
+    const on = windows.filter((w) => s.start >= w.start && s.start <= w.end).map((w) => w.id);
+    return { cents: shareOf(shiftCost(s), Math.max(1, on.length), Math.max(0, on.indexOf(eventId))), events: Math.max(1, on.length) };
+  };
   const labor = shifts.map((s) => ({
     id: s.id,
-    start: s.start,
+    day: dayKeyInZone(s.start, tz),
+    sharedWith: shareOfShift(s).events,
     employee: s.employee.name,
     minutes: s.timeEntry?.actualMinutes ?? s.scheduledMinutes,
     actual: s.timeEntry?.actualMinutes != null,
-    costCents: shiftCost(s),
+    costCents: shareOfShift(s).cents,
   }));
 
   // Mirrors pnlByEvent's split so the shared figure on this page and the COGS
   // line in the statement are the same number.
   const shareDiv = Math.max(1, allEvents.length);
   const shareIndex = Math.max(0, allEvents.findIndex((e) => e.id === eventId));
-  const sharedShareCents = sharedInvoices.reduce((a, r) => a + shareOf(r.totalCents, shareDiv, shareIndex), 0);
+  const shared = sharedInvoices.map((r) => ({ ...r, shareCents: shareOf(r.totalCents, shareDiv, shareIndex) }));
+  const sharedShareCents = shared.reduce((a, r) => a + r.shareCents, 0);
 
   const column: PnlColumn | null = pnl.find((c) => c.key === eventId) ?? null;
 
@@ -148,7 +154,7 @@ export async function getEventDetail(businessId: string, locationId: string, eve
     items,
     invoices,
     shared: {
-      invoices: sharedInvoices,
+      invoices: shared,
       shareDiv,
       shareCents: sharedShareCents,
       totalCents: sharedInvoices.reduce((a, r) => a + r.totalCents, 0),

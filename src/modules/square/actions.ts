@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/scope";
 import { requireCan } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
-import { businessDayFromIso, todayIsoIn } from "@/lib/date";
+import { fmtBusinessDate, businessDayFromIso, todayIsoIn } from "@/lib/date";
 import { addDaysIso } from "./aggregate";
 import { revokeMerchant } from "./client";
 import { squareDeps } from "./service";
@@ -47,7 +47,7 @@ async function connectionForScope() {
   return { scope, conn };
 }
 
-async function run(connectionId: string, opts: { onlyDay?: string } = {}): Promise<Reply> {
+async function run(connectionId: string, opts: { onlyDay?: string; replaceDays?: string[] } = {}): Promise<Reply> {
   try {
     const r = await syncConnection(connectionId, "manual", squareDeps(), opts);
     refresh();
@@ -105,7 +105,8 @@ export async function importSquareHistoryAction(days: number): Promise<Reply> {
 
 /**
  * The owner chose Square's figures over what was typed in for these days.
- * They stop being hand-entered, and the sync rebuilds them.
+ * Each is replaced as Square's figures for it are written, never before: a day
+ * Square has nothing for stays as typed, and is named.
  */
 export async function replaceManualDaysWithSquareAction(isoDays: string[]): Promise<Reply> {
   const { scope, conn } = await connectionForScope();
@@ -113,10 +114,6 @@ export async function replaceManualDaysWithSquareAction(isoDays: string[]): Prom
   const days = [...new Set(isoDays)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
   if (!days.length) return fail("No days chosen.");
 
-  await prisma.dailySales.updateMany({
-    where: { locationId: conn.locationId, source: "MANUAL", businessDate: { in: days.map(businessDayFromIso) } },
-    data: { source: "POS" },
-  });
   if (days[0] < conn.syncedThroughDay) {
     await prisma.squareConnection.update({ where: { id: conn.id }, data: { syncedThroughDay: days[0] } });
   }
@@ -124,7 +121,12 @@ export async function replaceManualDaysWithSquareAction(isoDays: string[]): Prom
     businessId: scope.businessId, userId: scope.userId,
     action: "square.replace_manual_days", entityType: "DailySales", diff: { days },
   });
-  return run(conn.id);
+  const r = await run(conn.id, { replaceDays: days });
+  const left = await prisma.dailySales.findMany({
+    where: { locationId: conn.locationId, source: "MANUAL", businessDate: { in: days.map(businessDayFromIso) } }, select: { businessDate: true },
+  });
+  if (!r.ok || !left.length) return r;
+  return done(`${r.message} Square had no sales for ${left.map((d) => fmtBusinessDate(d.businessDate, "MMM d")).join(", ")}, so ${left.length === 1 ? "it stays" : "they stay"} as typed.`);
 }
 
 export async function disconnectSquareAction(): Promise<Reply> {

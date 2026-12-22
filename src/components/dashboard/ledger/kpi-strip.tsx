@@ -20,6 +20,8 @@ export type KpiDelta = {
   text: string;
   /** up/down colour the movement; alert is rust for "piling up", not an error. */
   tone: "up" | "down" | "alert" | "flat";
+  /** A level (a margin), not a change: coloured, but without the arrow that would read as "down 90%". */
+  level?: boolean;
 };
 
 export type Kpi = {
@@ -74,7 +76,7 @@ export function KpiStrip({ items, className }: { items: Kpi[]; className?: strin
                       CHIP[k.delta.tone],
                     )}
                   >
-                    {GLYPH[k.delta.tone]}
+                    {k.delta.level ? "" : GLYPH[k.delta.tone]}
                     {k.delta.text}
                   </span>
                 )}

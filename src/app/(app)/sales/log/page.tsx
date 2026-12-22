@@ -88,7 +88,8 @@ export default async function SalesLogPage({
               <div className="min-w-0 flex-1 text-center">
                 <h2 className="truncate text-[15px] font-semibold">{fmtBusinessDate(log.day, "EEE, MMM d, yyyy")}</h2>
                 <p className="num mt-1 truncate text-xs text-muted-foreground">
-                  {log.sales.length} sale{log.sales.length === 1 ? "" : "s"} · {qtyFmt(log.itemCount)} items · {formatMoney(log.netSalesCents)}
+                  {log.saleCount} sale{log.saleCount === 1 ? "" : "s"}
+                  {log.sales.length > log.saleCount && ` · ${log.sales.length - log.saleCount} refund${log.sales.length - log.saleCount === 1 ? "" : "s"}`} · {qtyFmt(log.itemCount)} items · {formatMoney(log.netSalesCents)}
                 </p>
               </div>
               {step(log.newer, "Later day", ChevronRight)}
@@ -106,7 +107,7 @@ export default async function SalesLogPage({
                         <span className="num text-muted-foreground">{qtyFmt(l.qty)} ×</span> {l.itemName}
                       </div>
                     ))}
-                    <div className="text-[11px] leading-4 text-muted-foreground">Recorded {recorded(s.recordedAt)}</div>
+                    <div className="text-[11px] leading-4 text-muted-foreground">{s.isRefund && "Refund · "}Recorded {recorded(s.recordedAt)}</div>
                   </div>
                   <span className={`num shrink-0 text-sm font-semibold leading-6 ${s.netSalesCents < 0 ? "text-destructive" : ""}`}>
                     {formatMoney(s.netSalesCents)}

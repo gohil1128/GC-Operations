@@ -3,13 +3,14 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requireCapability } from "@/lib/scope";
+import { locationTimezone } from "@/lib/location-tz";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { TableOnDesktop, MobileList, MobileRow, MobileField, MobileEmpty } from "@/components/mobile-list";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { fmtDate } from "@/lib/date";
+import { fmtInstant } from "@/lib/date";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { InviteUserButton } from "./_components/invite-user-button";
 import { UserRowActions } from "./_components/user-row-actions";
@@ -29,6 +30,7 @@ const ROLE_BADGE = {
 
 export default async function UsersPage() {
   const scope = await requireCapability("settings");
+  const tz = await locationTimezone(scope.locationId);
 
   const everyone = await prisma.user.findMany({
     where: { businessId: scope.businessId },
@@ -87,7 +89,7 @@ export default async function UsersPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{u.locations.map((l) => l.location.name).join(", ") || "—"}</TableCell>
-                  <TableCell className="text-muted-foreground">{fmtDate(u.createdAt)}</TableCell>
+                  <TableCell className="text-muted-foreground">{fmtInstant(u.createdAt, tz, false)}</TableCell>
                   <TableCell>
                     <UserRowActions
                       userId={u.id}
@@ -131,7 +133,7 @@ export default async function UsersPage() {
                   }
                 >
                   <MobileField label="Locations" value={u.locations.map((l) => l.location.name).join(", ") || "—"} />
-                  <MobileField label="Added" value={fmtDate(u.createdAt)} />
+                  <MobileField label="Added" value={fmtInstant(u.createdAt, tz, false)} />
                 </MobileRow>
               ))}
               {users.length === 0 && <MobileEmpty>No team members yet.</MobileEmpty>}

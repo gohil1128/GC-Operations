@@ -48,8 +48,8 @@ function slicesOf(t: SpendTable): Slice[] {
   for (const e of t.events) {
     out.push({ id: e.id, label: e.name, color: markerColor(e.color), total: t.eventTotals[e.id] ?? 0, pick: (r) => r.byEvent[e.id] ?? 0 });
   }
-  if (t.grandShared > 0) out.push({ id: "shared", label: "All events (shared)", total: t.grandShared, pick: (r) => r.sharedCents });
-  if (t.grandUntagged > 0) out.push({ id: "untagged", label: "Untagged", total: t.grandUntagged, pick: (r) => r.untaggedCents });
+  if (t.grandShared !== 0) out.push({ id: "shared", label: "All events (shared)", total: t.grandShared, pick: (r) => r.sharedCents });
+  if (t.grandUntagged !== 0) out.push({ id: "untagged", label: "Untagged", total: t.grandUntagged, pick: (r) => r.untaggedCents });
   return out;
 }
 
@@ -66,7 +66,7 @@ export function SpendExplorer({ suppliers, categories }: { suppliers: SpendTable
 
   const ranked = table.rows
     .map((r) => ({ r, cents: slice.pick(r) }))
-    .filter((x) => x.cents > 0)
+    .filter((x) => x.cents !== 0)
     .sort((a, b) => b.cents - a.cents || a.r.name.localeCompare(b.r.name));
   const top = ranked[0]?.cents ?? 0;
 

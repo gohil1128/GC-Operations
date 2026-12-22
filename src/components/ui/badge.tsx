@@ -9,7 +9,8 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-transparent bg-highlight text-highlight-foreground",
+        // Ink, not the accent: a badge says what something is, it is not a button.
+        default: "border-transparent bg-foreground/[0.08] text-foreground",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
         destructive: "border-transparent bg-destructive text-destructive-foreground",
         outline: "border-border text-foreground",

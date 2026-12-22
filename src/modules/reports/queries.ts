@@ -1,17 +1,23 @@
 import { prisma } from "@/lib/prisma";
 import { classifyInvoice, splitInvoiceCosts } from "./cost-classes";
-import { lastNDays, dayRange, fmtDate, startOfDay, businessDaysWindow } from "@/lib/date";
+import { lastNDays, dayKeyInZone, fmtBusinessDate, isoFromBusinessDay, businessDaysWindow } from "@/lib/date";
+import { locationTimezone } from "@/lib/location-tz";
 import { safeDivide } from "@/lib/money";
 import { shareOf } from "@/lib/split";
 
 export async function dailySummary(locationId: string, days: number) {
-  const { from, to } = lastNDays(days);
+  const tz = await locationTimezone(locationId);
+  const { from, to } = lastNDays(days, tz);
+  // Shifts and stock movements are real instants: an evening shift belongs to
+  // the day it was worked, not to the next one because UTC has rolled over.
+  const at = businessDaysWindow(from, to, tz);
+  const instants = { gte: at.start, lte: at.end };
   const [sales, shifts, closes, usage, invoices, location] = await Promise.all([
     prisma.dailySales.findMany({ where: { locationId, businessDate: { gte: from, lte: to } }, orderBy: { businessDate: "asc" } }),
-    prisma.shift.findMany({ where: { locationId, start: { gte: from, lte: to } }, include: { employee: true, timeEntry: true } }),
+    prisma.shift.findMany({ where: { locationId, start: instants }, include: { employee: true, timeEntry: true } }),
     prisma.cashClose.findMany({ where: { locationId, businessDate: { gte: from, lte: to } } }),
     prisma.inventoryMovement.findMany({
-      where: { locationId, occurredAt: { gte: from, lte: to }, type: "USAGE" },
+      where: { locationId, occurredAt: instants, type: "USAGE" },
       include: { ingredient: true },
     }),
     prisma.invoice.findMany({
@@ -29,22 +35,21 @@ export async function dailySummary(locationId: string, days: number) {
   const opexCategories = location?.business.opexInvoiceCategories ?? [];
   const foodFromInvoices = usage.length === 0;
 
-  const days_ = dayRange(from, to);
-  return days_.map((d) => {
-    const key = startOfDay(d).toISOString();
-    const sale = sales.find((s) => startOfDay(s.businessDate).toISOString() === key);
-    const close = closes.find((c) => startOfDay(c.businessDate).toISOString() === key);
-    const dayShifts = shifts.filter((s) => startOfDay(s.start).toISOString() === key);
-    const dayUsage = usage.filter((m) => startOfDay(m.occurredAt).toISOString() === key);
+  return Array.from({ length: days }, (_, i) => new Date(from.getTime() + i * 86_400_000)).map((d) => {
+    const key = isoFromBusinessDay(d);
+    const sale = sales.find((s) => isoFromBusinessDay(s.businessDate) === key);
+    const close = closes.find((c) => isoFromBusinessDay(c.businessDate) === key);
+    const dayShifts = shifts.filter((s) => dayKeyInZone(s.start, tz) === key);
+    const dayUsage = usage.filter((m) => dayKeyInZone(m.occurredAt, tz) === key);
     const laborCents = dayShifts.reduce((a, s) => a + Math.round(((s.timeEntry?.actualMinutes ?? s.scheduledMinutes) / 60) * (s.hourlyRateCents ?? s.employee.hourlyRateCents)), 0);
     const foodCents = foodFromInvoices
       ? invoices
-          .filter((i) => startOfDay(i.invoiceDate).toISOString() === key && classifyInvoice(i.category, opexCategories) === "cogs")
+          .filter((i) => isoFromBusinessDay(i.invoiceDate) === key && classifyInvoice(i.category, opexCategories) === "cogs")
           .reduce((a, i) => a + i.totalCents, 0)
       : dayUsage.reduce((a, m) => a + Math.round(Math.abs(m.qty) * m.ingredient.avgCostCents), 0);
     const net = sale?.netSalesCents ?? 0;
     return {
-      date: fmtDate(d),
+      date: fmtBusinessDate(d),
       iso: key,
       hasSales: !!sale,
       netSalesCents: net,
@@ -80,14 +85,18 @@ export async function weeklyTrend(locationId: string, weeks: number) {
       netSalesCents: sales,
       foodCostCents: food,
       laborCostCents: labor,
-      foodPct: safeDivide(food, sales) * 100,
-      laborPct: safeDivide(labor, sales) * 100,
+      // No sales, no percentage: 0.0% would be the best result there is, for a
+      // week that only spent money.
+      foodPct: sales > 0 ? (food / sales) * 100 : null,
+      laborPct: sales > 0 ? (labor / sales) * 100 : null,
     };
   });
 }
 
 export async function purchaseSpendByPeriod(locationId: string, days: number) {
-  const { from, to } = lastNDays(days);
+  const tz = await locationTimezone(locationId);
+  const { from, to } = lastNDays(days, tz);
+  const at = businessDaysWindow(from, to, tz);
   // Invoices are the operator's actual bills; POs cover anything ordered but
   // not yet invoiced. Both count toward supplier spend.
   const [pos, invoices] = await Promise.all([
@@ -95,7 +104,7 @@ export async function purchaseSpendByPeriod(locationId: string, days: number) {
     // cancelled orders are not spend, and an invoiced PO is already counted
     // through its invoice (it was counted twice).
     prisma.purchaseOrder.findMany({
-      where: { locationId, orderedAt: { gte: from, lte: to }, status: { in: ["SENT", "RECEIVED"] }, invoices: { none: {} } },
+      where: { locationId, orderedAt: { gte: at.start, lte: at.end }, status: { in: ["SENT", "RECEIVED"] }, invoices: { none: {} } },
       include: { supplier: { select: { name: true } } },
     }),
     prisma.invoice.findMany({
@@ -247,6 +256,8 @@ export type PnlColumn = {
   name: string;
   color: string | null;
   txns: number;
+  /** Net sales on days whose transactions were counted: what an average ticket divides. */
+  countedSalesCents: number;
   netSalesCents: number;
   tipsCents: number;
   // Supplier invoices for goods — what was consumed making what was sold.
@@ -327,11 +338,12 @@ export async function pnlByEvent(
   const shiftCost = (s: (typeof shifts)[number]) =>
     Math.round(((s.timeEntry?.actualMinutes ?? s.scheduledMinutes) / 60) * (s.hourlyRateCents ?? s.employee.hourlyRateCents));
 
+  const windows = events.map((e) => ({ id: e.id, ...businessDaysWindow(e.startDate, e.endDate, business?.timezone ?? "UTC") }));
+  const eventsOn = (at: Date) => windows.filter((w) => at >= w.start && at <= w.end).map((w) => w.id);
   const opexCategories = business?.opexInvoiceCategories ?? [];
   const shareDiv = Math.max(1, events.length);
   const build = (key: string, name: string, color: string | null, filter: {
     eventId?: string;
-    window?: { start: Date; end: Date };
     feeCents: number;
   }): PnlColumn => {
     const matchTag = <T extends { eventId: string | null }>(rows: T[]) =>
@@ -348,27 +360,36 @@ export async function pnlByEvent(
           .map((r) => (r.appliesToAllEvents ? { ...r, totalCents: shareOf(r.totalCents, shareDiv, shareIndex) } : r))
       : invoices;
     const exp = matchTag(expenses);
-    const lab = filter.window
-      ? shifts.filter((sh) => sh.start >= filter.window!.start && sh.start <= filter.window!.end)
-      : shifts;
 
     const netSalesCents = s.reduce((a, r) => a + r.netSalesCents, 0);
     const tipsCents = s.reduce((a, r) => a + r.tipsCents, 0);
     const txns = s.reduce((a, r) => a + r.guestCount, 0);
+    const countedSalesCents = s.reduce((a, r) => a + (r.guestCount > 0 ? r.netSalesCents : 0), 0);
     // Rent, marketing and a new urn are costs of being open, not costs of the
     // chai. Charging them against gross margin made the recipe look worse than
     // it is — see cost-classes.ts.
     const split = splitInvoiceCosts(inv, opexCategories);
     const cogsCents = split.cogsCents;
     const opexCents = exp.reduce((a, r) => a + r.amountCents, 0) + split.opexCents;
-    const laborCents = lab.reduce((a, r) => a + shiftCost(r), 0);
+    /*
+      Shifts carry no event, so a shift belongs to the event whose days it was
+      worked on. When two events ran that day it is split between them, like a
+      shared invoice: charged whole to both, the columns added up to more
+      labour than was ever paid.
+    */
+    const laborCents = shifts.reduce((a, sh) => {
+      if (!filter.eventId) return a + shiftCost(sh);
+      const on = eventsOn(sh.start);
+      const at = on.indexOf(filter.eventId);
+      return at < 0 ? a : a + shareOf(shiftCost(sh), on.length, at);
+    }, 0);
     const grossProfitCents = netSalesCents - cogsCents;
     const grossMarginPct = netSalesCents > 0 ? (grossProfitCents / netSalesCents) * 100 : 0;
     const profitCents = netSalesCents - cogsCents - laborCents - opexCents - filter.feeCents;
     const marginPct = netSalesCents > 0 ? (profitCents / netSalesCents) * 100 : 0;
 
     return {
-      key, name, color, txns, netSalesCents, tipsCents,
+      key, name, color, txns, countedSalesCents, netSalesCents, tipsCents,
       cogsCents, laborCents, opexCents, feeCents: filter.feeCents,
       grossProfitCents, grossMarginPct,
       profitCents, marginPct,
@@ -378,7 +399,6 @@ export async function pnlByEvent(
   const columns = events.map((e) =>
     build(e.id, e.name, e.color, {
       eventId: e.id,
-      window: businessDaysWindow(e.startDate, e.endDate, business?.timezone ?? "UTC"),
       feeCents: feeFor(e),
     }),
   );

@@ -75,7 +75,7 @@ export function NewIngredientButton() {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="lastCostDollars">Last cost ($/unit)</Label>
-              <Input id="lastCostDollars" name="lastCostDollars" type="number" step="0.01" min="0" required />
+              <Input id="lastCostDollars" name="lastCostDollars" type="number" step="any" min="0" required />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">

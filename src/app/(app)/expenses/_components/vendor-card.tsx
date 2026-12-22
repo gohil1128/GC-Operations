@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { deviceTodayIso } from "@/lib/date";
 import { Pencil, Plus, Sparkles, Check, Globe2, BadgeDollarSign } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import {
   payVendorAction, logIncentiveAction,
 } from "@/modules/vendors/actions";
 import { toast } from "@/components/ui/use-toast";
-import { formatMoney, fromCents, APP_LOCALE } from "@/lib/money";
+import { fromCents, APP_LOCALE, APP_CURRENCY } from "@/lib/money";
 
 type Vendor = {
   id: string;
@@ -45,6 +46,9 @@ const CATEGORIES = [
 // overseas supplier, whose code is shown beside the amount.
 const CURRENCIES = ["CAD", "USD", "GBP", "EUR", "INR", "AUD"];
 
+const feeIn = (cents: number, currency: string) =>
+  new Intl.NumberFormat(APP_LOCALE, { style: "currency", currency }).format(cents / 100);
+
 export function VendorsSection({
   vendors, payments, yearMonth,
 }: {
@@ -52,26 +56,17 @@ export function VendorsSection({
   payments: Record<string, Payment>;
   yearMonth: string;
 }) {
-  const monthlyFixedTotal = vendors
-    .filter((v) => v.isActive)
-    .reduce((a, v) => a + v.monthlyFeeCents, 0);
+  // One total per currency: ₹20,000 and $150 do not add up to 20,150 of anything.
+  const fixed = new Map<string, number>();
+  for (const v of vendors) if (v.isActive && v.monthlyFeeCents > 0) fixed.set(v.currency, (fixed.get(v.currency) ?? 0) + v.monthlyFeeCents);
+  const fixedLabel = [...fixed].sort(([a], [b]) => Number(b === APP_CURRENCY) - Number(a === APP_CURRENCY)).map(([c, n]) => feeIn(n, c)).join(" + ");
 
   return (
     <Card>
-      <CardHeader className="flex-row items-start justify-between space-y-0 gap-3">
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            Vendors &amp; contractors
-            {monthlyFixedTotal > 0 && (
-              <Badge variant="brand" className="font-semibold">
-                {formatMoney(monthlyFixedTotal)} / mo fixed
-              </Badge>
-            )}
-          </CardTitle>
-          <CardDescription>
-            Recurring service providers (designer, accountant, agencies). One click to record this month&apos;s payment
-            or log a performance incentive.
-          </CardDescription>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3 space-y-0">
+        <div className="min-w-0">
+          <CardTitle>Vendors &amp; contractors</CardTitle>
+          <CardDescription>{fixedLabel ? `${fixedLabel} a month, fixed` : "Designers, accountants, agencies: anyone you pay regularly"}</CardDescription>
         </div>
         <NewVendorButton />
       </CardHeader>
@@ -91,17 +86,17 @@ export function VendorsSection({
 
 function VendorRow({ vendor, payment, yearMonth }: { vendor: Vendor; payment: Payment; yearMonth: string }) {
   return (
-    <div className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${vendor.isActive ? "" : "opacity-60"}`}>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
+    <div className={`flex flex-col gap-3 border-t border-border-soft py-4 first:border-t-0 lg:flex-row lg:items-center ${vendor.isActive ? "" : "opacity-60"}`}>
+      <div className="min-w-0 lg:flex-1">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{vendor.name}</span>
           {vendor.role && <span className="text-xs text-muted-foreground">· {vendor.role}</span>}
           {!vendor.isActive && <Badge variant="muted">Inactive</Badge>}
           {payment.paid && <Badge variant="success" className="gap-1"><Check className="h-3 w-3" /> Paid this month</Badge>}
         </div>
-        <div className="flex items-center gap-3 text-2xs text-muted-foreground mt-1">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {vendor.country && <span className="inline-flex items-center gap-1"><Globe2 className="h-3 w-3" /> {vendor.country}</span>}
-          <span className="inline-flex items-center gap-1"><BadgeDollarSign className="h-3 w-3" /> {formatMoney(vendor.monthlyFeeCents)} {vendor.currency} / mo</span>
+          <span className="inline-flex items-center gap-1"><BadgeDollarSign className="h-3 w-3" /> {feeIn(vendor.monthlyFeeCents, vendor.currency)} / mo</span>
           {vendor.isFlatFee && <span>· Flat fee, no tax</span>}
         </div>
       </div>
@@ -255,8 +250,8 @@ function PayThisMonthButton({ vendor, yearMonth, alreadyPaid }: { vendor: Vendor
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
   const router = useRouter();
-  const today = new Date();
-  const defaultDate = `${yearMonth}-${String(today.getDate()).padStart(2, "0")}`;
+  const today = deviceTodayIso();
+  const defaultDate = today.startsWith(yearMonth) ? today : `${yearMonth}-01`;
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -291,9 +286,13 @@ function PayThisMonthButton({ vendor, yearMonth, alreadyPaid }: { vendor: Vendor
               <Input id="pay-date" name="businessDate" type="date" required defaultValue={defaultDate} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="pay-amount">Amount ({vendor.currency})</Label>
+              <Label htmlFor="pay-amount">Amount paid ({APP_CURRENCY})</Label>
+              {/* The books are in one currency: what left the account is what gets recorded. */}
               <Input id="pay-amount" name="amountDollars" type="number" step="0.01" min="0.01" required
-                defaultValue={fromCents(vendor.monthlyFeeCents).toString()} autoFocus />
+                defaultValue={vendor.currency === APP_CURRENCY ? fromCents(vendor.monthlyFeeCents).toString() : ""} autoFocus />
+              {vendor.currency !== APP_CURRENCY && (
+                <span className="text-2xs text-muted-foreground">For {feeIn(vendor.monthlyFeeCents, vendor.currency)}, as charged to you in {APP_CURRENCY}.</span>
+              )}
             </div>
           </div>
           <div className="grid gap-2">
@@ -314,7 +313,7 @@ function IncentiveButton({ vendor }: { vendor: Vendor }) {
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
   const router = useRouter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = deviceTodayIso();
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -352,7 +351,7 @@ function IncentiveButton({ vendor }: { vendor: Vendor }) {
               <Input id="inc-date" name="businessDate" type="date" required defaultValue={today} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="inc-amount">Amount ({vendor.currency})</Label>
+              <Label htmlFor="inc-amount">Amount paid ({APP_CURRENCY})</Label>
               <Input id="inc-amount" name="amountDollars" type="number" step="0.01" min="0.01" required autoFocus />
             </div>
           </div>

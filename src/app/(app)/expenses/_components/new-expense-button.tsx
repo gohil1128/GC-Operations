@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { deviceTodayIso } from "@/lib/date";
 import { Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ export function NewExpenseButton({ events }: { events: { id: string; name: strin
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = deviceTodayIso();
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -74,10 +75,10 @@ export function NewExpenseButton({ events }: { events: { id: string; name: strin
           {events.length > 0 && (
             <div className="grid gap-2">
               <Label htmlFor="ex-event">Event (optional)</Label>
-              <Select name="eventId" defaultValue="">
+              <Select name="eventId" defaultValue="none">
                 <SelectTrigger id="ex-event"><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">None</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
                   {events.map((e) => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}
                 </SelectContent>
               </Select>

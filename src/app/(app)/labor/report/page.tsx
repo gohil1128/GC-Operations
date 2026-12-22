@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatMoney, formatPercent } from "@/lib/money";
-import { fmtDate } from "@/lib/date";
+import { fmtBusinessDate as fmtDate } from "@/lib/date";
 import { Download } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function LaborReportPage() {
   const scope = await requireCapability("labor");
   const r = await getLaborReport(scope.locationId, 14);
   const laborTarget = 30;
-  const tone = r.laborPct > laborTarget ? "bad" : r.laborPct > laborTarget - 2 ? "warn" : "good";
+  const tone = r.laborPct === null ? undefined : r.laborPct > laborTarget ? "bad" : r.laborPct > laborTarget - 2 ? "warn" : "good";
   return (
     <div>
       <PageHeader
@@ -29,8 +29,8 @@ export default async function LaborReportPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <KpiCard label="Net Sales" value={formatMoney(r.netSalesCents)} />
           <KpiCard label="Labor Cost" value={formatMoney(r.totalCostCents)} />
-          <KpiCard label="Labor %" value={formatPercent(r.laborPct)} tone={tone} delta={`Target ${laborTarget}%`} />
-          <KpiCard label="Scheduled hrs" value={r.totalScheduledHours.toFixed(1)} delta={`Actual ${r.totalActualHours.toFixed(1)}`} />
+          <KpiCard label="Labor %" value={r.laborPct === null ? "—" : formatPercent(r.laborPct)} tone={tone} delta={r.laborPct === null ? "No sales in this period" : `Target ${laborTarget}%`} />
+          <KpiCard label="Scheduled hrs" value={r.totalScheduledHours.toFixed(1)} delta={r.totalActualHours === null ? "None clocked" : `Clocked ${r.totalActualHours.toFixed(1)} of ${r.trackedHours.toFixed(1)}`} />
         </div>
 
         <div className="bento">

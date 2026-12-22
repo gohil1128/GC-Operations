@@ -75,7 +75,7 @@ export function MobileRow({
       {(subtitle || badges) && (
         <div className="mt-1 flex items-center justify-between gap-3">
           <div className="min-w-0 truncate text-xs text-muted-foreground">{subtitle}</div>
-          {badges && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 [&>*]:px-2 [&>*]:py-0 [&>*]:text-[10.5px]">{badges}</div>}
+          {badges && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 [&>*]:px-2 [&>*]:py-0 [&>*]:text-[11px]">{badges}</div>}
         </div>
       )}
 
@@ -83,7 +83,7 @@ export function MobileRow({
     </>
   );
 
-  const cls = cn("touch-target block px-1 py-3 text-left", href && !actions && "rounded-xl active:bg-muted/60", className);
+  const cls = cn("touch-target block px-4 py-3 text-left", href && !actions && "active:bg-muted/60", className);
   const foot = actions && <div className="mt-1 flex items-center justify-end gap-1 [&_button]:h-8 [&_button]:gap-1 [&_button]:bg-transparent [&_button]:px-3 [&_button]:text-xs [&_button]:shadow-none [&_svg]:h-3.5 [&_svg]:w-3.5">{actions}</div>;
   if (href && !actions) return <Link href={href} className={cls}>{body}</Link>;
   // Actions are buttons, which cannot live inside a link, so the link is the body alone.
@@ -112,7 +112,7 @@ export function MobileField({
 /** Shared empty state so every converted screen reads the same. */
 export function MobileEmpty({ children }: { children: React.ReactNode }) {
   return (
-    <div className="px-1 py-8 text-center text-sm text-muted-foreground lg:hidden">{children}</div>
+    <div className="px-4 py-8 text-center text-sm text-muted-foreground lg:hidden">{children}</div>
   );
 }
 

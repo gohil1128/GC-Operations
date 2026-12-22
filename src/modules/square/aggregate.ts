@@ -78,6 +78,23 @@ function unitPriceCents(l: SquareLineItem): number {
   const gross = cents(l.gross_sales_money);
   return q > 0 && gross > 0 ? Math.round(gross / q) : 0;
 }
+/** Payment id → CARD, CASH… for every payment in these orders. */
+export function tenderTypes(orders: SquareOrder[], base: ReadonlyMap<string, string> = new Map()): Map<string, string> {
+  const m = new Map(base);
+  for (const o of orders) for (const t of o.tenders ?? []) if (t.id && t.type) m.set(t.id, t.type);
+  return m;
+}
+
+/** Orders that must be fetched to know how a refund in this batch was paid. */
+export function refundedElsewhere(orders: SquareOrder[]): string[] {
+  const known = tenderTypes(orders);
+  const ids = new Set<string>();
+  for (const o of orders) for (const r of o.refunds ?? []) {
+    if (r.tender_id && !known.has(r.tender_id) && r.transaction_id) ids.add(r.transaction_id);
+  }
+  return [...ids];
+}
+
 /** The item row a line belongs to: premix lines get their own, everything else its name. */
 function rowKey(l: SquareLineItem, premixNames: ReadonlySet<string>): { name: string; premix: boolean } {
   const unit = unitPriceCents(l);
@@ -111,7 +128,11 @@ export function aggregateOrders(
   currency: string,
   /** Item names already known to be premix (see knownPremixNames). */
   premixNames: ReadonlySet<string> = new Set(),
+  /** How payments on orders outside this batch were made, for refunds of them (see refundedElsewhere). */
+  otherTenders: ReadonlyMap<string, string> = new Map(),
 ): Aggregate {
+  const tenderType = tenderTypes(orders, otherTenders);
+  const refunded = new Set<string>();
   const days = new Map<string, DayTotals>();
   let foreignCurrency = 0;
 
@@ -145,6 +166,9 @@ export function aggregateOrders(
     const soldAt = new Date(o.closed_at);
 
     for (const [n, l] of lines.entries()) {
+      // A gift card is money held, not a sale; the sale is when it is spent.
+      // Square keeps it out of net sales too.
+      if (l.item_type === "GIFT_CARD") continue;
       const tax = cents(l.total_tax_money);
       const net = cents(l.total_money) - tax;
       const k = rowKey(l, premixNames);
@@ -187,13 +211,18 @@ export function aggregateOrders(
       reduce net sales, but the card and cash totals only ever added tenders,
       so a refund day's card total stayed high and the cash close read over by
       the refund. A refund that failed or was rejected never left the till.
+
+      Square makes a refund an order of its own that names the original payment
+      and nothing else, so how it was paid is looked up from the sale.
     */
     for (const r of o.refunds ?? []) {
       if (r.status === "FAILED" || r.status === "REJECTED") continue;
+      // Counted once, should Square list it on both the sale and the return.
+      if (r.id) { if (refunded.has(r.id)) continue; refunded.add(r.id); }
       const amt = cents(r.amount_money);
-      const t = (o.tenders ?? []).find((x) => x.id && x.id === r.tender_id);
-      if (t?.type === "CARD") d.cardCents -= amt;
-      else if (t?.type === "CASH") d.cashCents -= amt;
+      const type = r.tender_id ? tenderType.get(r.tender_id) : undefined;
+      if (type === "CARD") d.cardCents -= amt;
+      else if (type === "CASH") d.cashCents -= amt;
       else d.otherCents -= amt;
     }
 

@@ -2,6 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { deviceTodayIso } from "@/lib/date";
 import { tagUntaggedDaysAction, applyCashCloseEventsAction } from "@/modules/imports/actions";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/use-toast";
@@ -76,7 +77,7 @@ export function SquareHistory() {
           <>
             <label className="sr-only" htmlFor="square-day">Day to sync</label>
             <input
-              id="square-day" type="date" value={day} max={new Date().toISOString().slice(0, 10)}
+              id="square-day" type="date" value={day} max={deviceTodayIso()}
               onChange={(e) => setDay(e.target.value)}
               className="h-10 min-w-0 rounded-full border-0 bg-muted/60 px-3 text-[13px]"
             />
@@ -166,7 +167,7 @@ export function TagUntaggedDays({ count, fromCloses, events }: { count: number; 
         >
           {pending ? "Tagging…" : `Tag ${count} day${count === 1 ? "" : "s"}`}
         </Button>
-        <Link href="/settings/imported-data" className="text-xs font-medium underline underline-offset-2">Pick days one by one</Link>
+        <Link href="/settings/imported-data" className="relative text-xs font-medium underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']">Pick days one by one</Link>
       </div>
       {fromCloses > 0 && (
         <div className="mt-3 border-t border-warning-border pt-3">

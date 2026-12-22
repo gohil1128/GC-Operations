@@ -60,7 +60,8 @@ export async function updateEventAction(id: string, formData: FormData) {
     endDate: formData.get("endDate"),
     color: formData.get("color"),
     notes: formData.get("notes"),
-    isActive: formData.get("isActive") !== "false",
+    // An unticked box sends nothing at all, so only a ticked one means active.
+    isActive: formData.get("isActive") === "true",
     feeDollars: formData.get("feeDollars") ?? 0,
     feeNote: formData.get("feeNote"),
   });

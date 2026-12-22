@@ -3,7 +3,7 @@ import { requireCapability } from "@/lib/scope";
 import { listExpenses, EXPENSE_CATEGORIES } from "@/modules/expenses/queries";
 import { listVendors, getMonthlyFeePaymentStatus } from "@/modules/vendors/queries";
 import { listActiveEvents, getActiveEvent } from "@/modules/events/queries";
-import { listCapitalAssets, depreciationForPeriod } from "@/modules/capital/queries";
+import { listCapitalAssets, monthlyDepreciationCents, netBookValueCents } from "@/modules/capital/queries";
 import { PageHeader } from "@/components/page-header";
 import { TableOnDesktop, MobileList, MobileRow, MobileField, MobileEmpty } from "@/components/mobile-list";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DeleteButton } from "@/components/delete-button";
 import { deleteExpenseAction } from "@/modules/expenses/actions";
 import { formatMoney } from "@/lib/money";
-import { fmtDate, safeDateParam } from "@/lib/date";
+import { businessDayFromIso, fmtBusinessDate as fmtDate, safeDateParam, todayIsoIn } from "@/lib/date";
+import { locationTimezone } from "@/lib/location-tz";
 import { Sparkles } from "lucide-react";
 import { NewExpenseButton } from "./_components/new-expense-button";
 import { VendorsSection } from "./_components/vendor-card";
@@ -41,13 +42,11 @@ export default async function ExpensesPage({
 
   // Annotate each asset with this-month depreciation + net book value for the
   // section's quick stats. The same math is used by the dashboard query.
-  const today = new Date();
-  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59);
+  const todayIso = todayIsoIn(await locationTimezone(scope.locationId));
+  const today = businessDayFromIso(todayIso);
   const capitalRows = capitalAssets.map((a) => {
-    const monthlyDepCents = depreciationForPeriod(a, monthStart, monthEnd);
-    const cumDepCents = depreciationForPeriod(a, a.purchaseDate, today);
-    const nbvCents = Math.max(a.salvageValueCents, a.purchasePriceCents - cumDepCents);
+    const monthlyDepCents = monthlyDepreciationCents(a, today);
+    const nbvCents = netBookValueCents(a, today);
     return {
       id: a.id,
       name: a.name,
@@ -61,13 +60,12 @@ export default async function ExpensesPage({
       notes: a.notes ?? "",
       event: a.event,
       monthlyDepreciationDollars: monthlyDepCents / 100,
-      netBookValueDollars: nbvCents / 100,
+      netBookValueDollars: nbvCents === null ? null : nbvCents / 100,
     };
   });
 
   // "Has this vendor been paid this calendar month?" lookup
-  const now = new Date();
-  const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const yearMonth = todayIso.slice(0, 7);
   const paymentMap = await getMonthlyFeePaymentStatus(vendors.map((v) => v.id), yearMonth);
   const paymentRecord: Record<string, { paid: boolean; amountCents: number }> = {};
   for (const [k, v] of paymentMap.entries()) paymentRecord[k] = v;
@@ -100,7 +98,10 @@ export default async function ExpensesPage({
         />
 
         <div className="space-y-2">
-          <h2 className="text-2xs uppercase tracking-wider font-semibold text-muted-foreground px-1">All expenses</h2>
+          <div className="lg:px-1">
+            <h2 className="font-display text-lg font-semibold">All expenses</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Bills for rent, marketing and equipment are logged as invoices; the P&amp;L adds both together.</p>
+          </div>
           <div className="bento overflow-hidden">
             <TableOnDesktop>
               <Table>
@@ -166,7 +167,7 @@ export default async function ExpensesPage({
             </Table>
             </TableOnDesktop>
 
-            <MobileList className="p-3">
+            <MobileList>
               {expenses.map((e) => (
                 <MobileRow
                   key={e.id}

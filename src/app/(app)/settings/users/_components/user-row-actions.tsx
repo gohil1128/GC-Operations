@@ -88,7 +88,7 @@ export function UserRowActions({ userId, userName, userEmail, currentRole, isSel
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" disabled={pending} className="h-7 px-2 text-xs">Manage</Button>
+          <Button variant="ghost" size="sm" disabled={pending} className="h-10 px-3 text-xs lg:h-7 lg:px-2">Manage</Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuItem onClick={reset}>

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/scope";
 import { writeAudit } from "@/lib/audit";
-import { toCents } from "@/lib/money";
+import { lineTotalCents, toUnitCents } from "@/lib/money";
 import { newAvgCostCents } from "@/modules/inventory/costing";
 import { newPoSchema, receivePoSchema, supplierSchema } from "./schemas";
 import { requireCan } from "@/lib/auth";
@@ -71,7 +71,7 @@ export async function createPoAction(payload: unknown) {
   const supplierId = await requiredOwnedId("supplier", scope.businessId, parsed.supplierId);
   await assertAllOwned("ingredient", scope.businessId, parsed.items.map((it) => it.ingredientId));
 
-  const subtotalCents = parsed.items.reduce((a, it) => a + Math.round(it.qtyOrdered * toCents(it.unitCostDollars)), 0);
+  const subtotalCents = parsed.items.reduce((a, it) => a + lineTotalCents(it.qtyOrdered, toUnitCents(it.unitCostDollars)), 0);
   const po = await prisma.purchaseOrder.create({
     data: {
       locationId: scope.locationId,
@@ -87,8 +87,8 @@ export async function createPoAction(payload: unknown) {
           ingredientId: it.ingredientId,
           qtyOrdered: it.qtyOrdered,
           unit: it.unit,
-          unitCostCents: toCents(it.unitCostDollars),
-          lineTotalCents: Math.round(it.qtyOrdered * toCents(it.unitCostDollars)),
+          unitCostCents: toUnitCents(it.unitCostDollars),
+          lineTotalCents: lineTotalCents(it.qtyOrdered, toUnitCents(it.unitCostDollars)),
         })),
       },
     },
@@ -140,6 +140,8 @@ export async function receivePoAction(poId: string, payload: unknown) {
           unitCostCents: item.unitCostCents,
           sourceType: "PO",
           sourceId: po.id,
+          prevAvgCostCents: item.ingredient.avgCostCents,
+          prevLastCostCents: item.ingredient.lastCostCents,
         },
       });
 

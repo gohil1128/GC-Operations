@@ -56,9 +56,9 @@ export async function getAllEventsRange(
 // Events that haven't finished yet, soonest first — for the dashboard's
 // "Upcoming events" card. EventLite omits feeCents, which the card shows, so
 // this selects the fee explicitly.
-export async function listUpcomingEvents(businessId: string, now: Date, limit = 3) {
+export async function listUpcomingEvents(businessId: string, today: Date, limit = 3) {
   return prisma.event.findMany({
-    where: { businessId, endDate: { gte: now } },
+    where: { businessId, endDate: { gte: today } },
     select: {
       id: true,
       name: true,

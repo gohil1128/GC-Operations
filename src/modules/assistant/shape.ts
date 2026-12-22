@@ -22,8 +22,8 @@ export type Query = {
 export type Table = { columns: string[]; rows: Row[]; totals: Row; dateColumn: string | null };
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
-// Rates, prices and percentages are not amounts: adding them up means nothing.
-const NOT_SUMMED = /pct|percent|margin|rate|wage|price|unit|cost per|par|reorder|life|sequence|^week$/i;
+/** What may be added up in a dataset, and a row that is already a total. */
+export type Sums = { columns: readonly string[]; isTotal?: (r: Row) => boolean };
 
 const isNum = (v: unknown) => v !== "" && v !== null && v !== undefined && typeof v !== "boolean" && Number.isFinite(Number(v));
 
@@ -35,18 +35,27 @@ function dateColumnOf(columns: string[], rows: Row[]): string | null {
   return null;
 }
 
-function summable(columns: string[], rows: Row[], except: string[]): string[] {
+function summable(columns: string[], rows: Row[], allowed: readonly string[]): string[] {
   return columns.filter(
-    (c) => !except.includes(c) && !NOT_SUMMED.test(c) && rows.some((r) => isNum(r[c])) && rows.every((r) => r[c] === "" || r[c] == null || isNum(r[c])),
+    (c) => allowed.includes(c) && rows.some((r) => isNum(r[c])) && rows.every((r) => r[c] === "" || r[c] == null || isNum(r[c])),
   );
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Filter, group, total and sort rows already read. Pure, so it is tested on its own. */
-export function shape(columns: string[], all: Row[], q: Omit<Query, "dataset">): Table {
+export function shape(columns: string[], all: Row[], q: Omit<Query, "dataset">, sum: Sums): Table {
   const dateColumn = dateColumnOf(columns, all);
-  const eventCol = columns.find((c) => c.toLowerCase() === "event");
+  // The P&L is one row per event, named in its first column.
+  const eventCol = columns.find((c) => c.toLowerCase() === "event") ?? columns.find((c) => c === "column");
+  // Never ignore a filter: an all-time figure answered to "in November" is wrong
+  // and looks right. Say so, and the model picks a dataset that can.
+  if ((q.from || q.to) && all.length > 0 && !dateColumn) {
+    throw new Error("This dataset has no dates, so it cannot be limited to a period. Use sales, sales-items, invoices, expenses or cash for a date range.");
+  }
+  if (q.event?.trim() && !eventCol) {
+    throw new Error("This dataset has no event on its rows, so it cannot be limited to one. Use sales, sales-items, invoices, expenses, cash or pnl, or event-summary with the event's id.");
+  }
   const needle = q.search?.trim().toLowerCase();
   const ev = q.event?.trim().toLowerCase();
 
@@ -69,7 +78,8 @@ export function shape(columns: string[], all: Row[], q: Omit<Query, "dataset">):
     if (key !== "month" && !columns.some((c) => c.toLowerCase() === key.toLowerCase())) {
       throw new Error(`Cannot group by "${key}". Columns: ${columns.join(", ")}, or "month".`);
     }
-    const sums = summable(columns, rows, [key]);
+    rows = rows.filter((r) => !sum.isTotal?.(r));
+    const sums = summable(columns, rows, sum.columns);
     const groups = new Map<string, Row>();
     for (const r of rows) {
       const k = keyOf(r);
@@ -82,9 +92,10 @@ export function shape(columns: string[], all: Row[], q: Omit<Query, "dataset">):
     cols = [key, "rows", ...sums];
   }
 
-  const sums = summable(cols, rows, q.group_by ? [q.group_by] : []);
-  const totals: Row = { rows: q.group_by ? rows.reduce((a, r) => a + Number(r.rows), 0) : rows.length };
-  for (const s of sums) if (s !== "rows") totals[s] = round2(rows.reduce((a, r) => a + (isNum(r[s]) ? Number(r[s]) : 0), 0));
+  const counted = q.group_by ? rows : rows.filter((r) => !sum.isTotal?.(r));
+  const sums = summable(cols, counted, sum.columns);
+  const totals: Row = { rows: q.group_by ? rows.reduce((a, r) => a + Number(r.rows), 0) : counted.length };
+  for (const s of sums) totals[s] = round2(counted.reduce((a, r) => a + (isNum(r[s]) ? Number(r[s]) : 0), 0));
 
   const sortCol = q.sort_by ? cols.find((c) => c.toLowerCase() === q.sort_by!.toLowerCase()) : undefined;
   if (sortCol) {

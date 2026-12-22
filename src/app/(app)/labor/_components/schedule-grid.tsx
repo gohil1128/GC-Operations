@@ -9,13 +9,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { formatMoney } from "@/lib/money";
 import { createShiftAction, deleteShiftAction } from "@/modules/labor/actions";
 import { toast } from "@/components/ui/use-toast";
 
-type Employee = { id: string; name: string; position: string; rateCents: number };
+type Employee = { id: string; name: string; position: string; rateCents: number; isActive: boolean };
 type Shift = {
   id: string; employeeId: string; employeeName: string; position: string;
-  start: string; end: string; scheduledMinutes: number; actualMinutes: number | null;
+  start: string; end: string; scheduledMinutes: number; rateCents: number; actualMinutes: number | null;
 };
 
 export function ScheduleGrid({
@@ -79,23 +80,19 @@ export function ScheduleGrid({
   }, [shifts, timezone]);
 
   const totalScheduled = shifts.reduce((a, s) => a + s.scheduledMinutes, 0);
-  const totalCostCents = shifts.reduce((a, s) => {
-    const emp = employees.find((e) => e.id === s.employeeId);
-    if (!emp) return a;
-    return a + Math.round((s.scheduledMinutes / 60) * emp.rateCents);
-  }, 0);
+  const totalCostCents = shifts.reduce((a, s) => a + Math.round((s.scheduledMinutes / 60) * s.rateCents), 0);
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <span><span className="text-muted-foreground">Scheduled hrs:</span> <span className="num font-semibold">{(totalScheduled / 60).toFixed(1)}</span></span>
-        <span><span className="text-muted-foreground">Scheduled cost:</span> <span className="num font-semibold">${(totalCostCents / 100).toFixed(0)}</span></span>
+        <span><span className="text-muted-foreground">Scheduled cost:</span> <span className="num font-semibold">{formatMoney(totalCostCents)}</span></span>
       </div>
       <div className="rounded-lg border overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-muted/30">
             <tr>
-              <th className="text-left p-2 sticky left-0 bg-muted/30 z-10 min-w-[160px]">Employee</th>
+              <th className="text-left p-2 sticky left-0 bg-muted/30 z-10 min-w-[112px] lg:min-w-[160px]">Employee</th>
               {days.map((d) => (
                 <th key={d} className="text-left p-2 min-w-[120px]">
                   <div className="font-medium">{fmtBusinessDate(d, "EEE")}</div>
@@ -111,7 +108,7 @@ export function ScheduleGrid({
               <tr key={emp.id} className="border-t">
                 <td className="p-2 sticky left-0 bg-card z-10">
                   <div className="font-medium text-sm">{emp.name}</div>
-                  <div className="text-2xs text-muted-foreground">{emp.position} · ${(emp.rateCents / 100).toFixed(2)}/hr</div>
+                  <div className="text-2xs text-muted-foreground">{emp.position} · {emp.isActive ? <>${(emp.rateCents / 100).toFixed(2)}/hr</> : "no longer on staff"}</div>
                 </td>
                 {days.map((d) => {
                   const key = `${emp.id}__${d}`;
@@ -136,7 +133,9 @@ export function ScheduleGrid({
                                   router.refresh();
                                 } catch (err: any) { toast({ title: "Failed", description: String(err?.message ?? err), variant: "destructive" }); }
                               })}
-                              className="absolute -top-1 -right-1 hidden group-hover:flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+                              aria-label={`Remove ${emp.name}'s shift at ${timeInZone(s.start, timezone)}`}
+                              // Always there on a touch screen, which has no hover to reveal it.
+                              className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground after:absolute after:-inset-1 after:content-[''] lg:hidden lg:h-4 lg:w-4 lg:group-hover:flex"
                             >
                               <X className="h-2.5 w-2.5" />
                             </button>
@@ -144,7 +143,8 @@ export function ScheduleGrid({
                         ))}
                         <button
                           onClick={() => setOpen({ day: d, employeeId: emp.id })}
-                          className="flex items-center justify-center rounded border border-dashed text-muted-foreground hover:bg-secondary/50 px-2 py-1 text-2xs"
+                          disabled={!emp.isActive}
+                          className="flex min-h-9 items-center justify-center rounded border border-dashed px-2 py-1 text-2xs text-muted-foreground hover:bg-secondary/50 disabled:invisible lg:min-h-0"
                           aria-label="Add shift"
                         >
                           <Plus className="h-3 w-3" />
@@ -200,7 +200,7 @@ export function ScheduleGrid({
                 <Select name="employeeId" defaultValue={open.employeeId}>
                   <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                   <SelectContent>
-                    {employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.name} — {e.position}</SelectItem>)}
+                    {employees.filter((e) => e.isActive).map((e) => <SelectItem key={e.id} value={e.id}>{e.name} — {e.position}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -210,7 +210,7 @@ export function ScheduleGrid({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-2"><Label htmlFor="startTime">Start</Label><Input id="startTime" name="startTime" type="time" defaultValue="09:00" required /></div>
-                <div className="grid gap-2"><Label htmlFor="endTime">End</Label><Input id="endTime" name="endTime" type="time" defaultValue="17:00" required /></div>
+                <div className="grid gap-2"><Label htmlFor="endTime">End <span className="font-normal text-muted-foreground">(can pass midnight)</span></Label><Input id="endTime" name="endTime" type="time" defaultValue="17:00" required /></div>
               </div>
               <DialogFooter>
                 <Button type="button" variant="ghost" onClick={() => setOpen(null)}>Cancel</Button>

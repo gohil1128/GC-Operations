@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { isoFromBusinessDay, stampInZone } from "@/lib/date";
 import { PREMIX_CATEGORY } from "@/modules/square/premix";
+import { itemCategories } from "@/modules/items/item-category";
 import { normalizeCategory } from "@/modules/items/categories";
 
 /*
@@ -17,6 +18,8 @@ export type LoggedSale = {
   soldAt: Date;
   recordedAt: Date;
   netSalesCents: number;
+  /** Nothing sold on this order: money going back for an earlier one. */
+  isRefund: boolean;
   lines: { key: string; itemName: string; qty: number; netSalesCents: number }[];
 };
 
@@ -34,7 +37,7 @@ export async function getSaleLogDay(p: { locationId: string; eventId: string | n
   const asked = p.day ? days.findIndex((d) => d.getTime() === p.day!.getTime()) : 0;
   const at = asked < 0 ? 0 : asked;
   const day = days[at] ?? null;
-  if (!day) return { day: null, older: null, newer: null, sales: [] as LoggedSale[], itemCount: 0, netSalesCents: 0 };
+  if (!day) return { day: null, older: null, newer: null, sales: [] as LoggedSale[], saleCount: 0, itemCount: 0, netSalesCents: 0 };
 
   const lines = await prisma.saleLine.findMany({
     where: { locationId: p.locationId, businessDate: day },
@@ -42,7 +45,8 @@ export async function getSaleLogDay(p: { locationId: string; eventId: string | n
   });
   const byOrder = new Map<string, LoggedSale>();
   for (const l of lines) {
-    const s = byOrder.get(l.orderId) ?? { orderId: l.orderId, soldAt: l.soldAt, recordedAt: l.recordedAt, netSalesCents: 0, lines: [] };
+    const s = byOrder.get(l.orderId) ?? { orderId: l.orderId, soldAt: l.soldAt, recordedAt: l.recordedAt, netSalesCents: 0, isRefund: true, lines: [] };
+    if (!l.lineKey.startsWith("r")) s.isRefund = false;
     s.netSalesCents += l.netSalesCents;
     s.lines.push({ key: l.lineKey, itemName: l.itemName, qty: l.qty, netSalesCents: l.netSalesCents });
     byOrder.set(l.orderId, s);
@@ -52,6 +56,7 @@ export async function getSaleLogDay(p: { locationId: string; eventId: string | n
     older: days[at + 1] ?? null,
     newer: at > 0 ? days[at - 1] : null,
     sales: [...byOrder.values()],
+    saleCount: [...byOrder.values()].filter((s) => !s.isRefund).length,
     itemCount: lines.reduce((a, l) => a + l.qty, 0),
     netSalesCents: lines.reduce((a, l) => a + l.netSalesCents, 0),
   };
@@ -69,12 +74,11 @@ export async function saleLogPending(businessId: string, locationId: string): Pr
 
 /** The whole log as flat rows, for the download and the assistant. */
 export async function saleLogRows(locationId: string, timeZone: string) {
-  const [lines, items, days] = await Promise.all([
+  const [lines, category, days] = await Promise.all([
     prisma.saleLine.findMany({ where: { locationId }, orderBy: [{ soldAt: "desc" }, { orderId: "asc" }, { lineKey: "asc" }] }),
-    prisma.salesItem.findMany({ where: { locationId, category: { not: null } }, distinct: ["itemName"], orderBy: { businessDate: "desc" }, select: { itemName: true, category: true } }),
+    itemCategories(locationId),
     prisma.dailySales.findMany({ where: { locationId }, select: { businessDate: true, event: { select: { name: true } } } }),
   ]);
-  const category = new Map(items.map((i) => [i.itemName, i.category]));
   const event = new Map(days.map((d) => [d.businessDate.getTime(), d.event?.name ?? ""]));
   return lines.map((l) => {
     const time = stampInZone(l.soldAt, timeZone).slice(11);

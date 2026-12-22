@@ -43,7 +43,7 @@ export function EventControl({
         {prefix ? (
           <button
             type="button"
-            className="-mx-2 -my-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-1 text-[12.5px] text-muted-foreground hover:bg-foreground/[0.05]"
+            className="relative -mx-2 -my-1 inline-flex max-w-full after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] items-center gap-1 rounded-full px-2 py-1 text-[12.5px] text-muted-foreground hover:bg-foreground/[0.05]"
           >
             <span className="shrink-0">{prefix} ·</span>
             <span className="min-w-0 truncate font-semibold text-foreground">{activeLabel}</span>

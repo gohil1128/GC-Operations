@@ -265,8 +265,10 @@ model Ingredient {
   reorderPoint  Float    @default(0)
   reorderQty    Float    @default(0)
   onHand        Float    @default(0)
-  lastCostCents Int      @default(0)
-  avgCostCents  Int      @default(0)
+  // Cents, with fractions: a gram of tea costs well under a cent. Only line
+  // totals and what is shown as money are rounded.
+  lastCostCents Float    @default(0)
+  avgCostCents  Float    @default(0)
   supplierId    String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -396,18 +398,24 @@ model InventoryCountLine {
 }
 
 model InventoryMovement {
-  id            String       @id @default(cuid())
-  locationId    String
-  ingredientId  String
-  type          MovementType
-  qty           Float // positive: in; negative: out
-  unit          String
-  unitCostCents Int          @default(0)
-  occurredAt    DateTime     @default(now())
-  sourceType    String? // 'PO' | 'SALE' | 'WASTE' | 'ADJUST' | 'COUNT'
-  sourceId      String?
-  note          String?
-  createdAt     DateTime     @default(now())
+  id                String       @id @default(cuid())
+  locationId        String
+  ingredientId      String
+  type              MovementType
+  qty               Float // positive: in; negative: out
+  unit              String
+  unitCostCents     Float        @default(0)
+  occurredAt        DateTime     @default(now())
+  sourceType        String? // 'PO' | 'SALE' | 'WASTE' | 'ADJUST' | 'COUNT'
+  sourceId          String?
+  // The invoice line this receipt came from, so removing a line takes back
+  // that line's stock and nobody else's.
+  sourceItemId      String?
+  // The ingredient's costs just before this receipt, to put back if it is undone.
+  prevAvgCostCents  Float?
+  prevLastCostCents Float?
+  note              String?
+  createdAt         DateTime     @default(now())
 
   location   Location   @relation(fields: [locationId], references: [id], onDelete: Cascade)
   ingredient Ingredient @relation(fields: [ingredientId], references: [id])
@@ -452,7 +460,7 @@ model PurchaseOrderItem {
   qtyOrdered     Float
   qtyReceived    Float  @default(0)
   unit           String
-  unitCostCents  Int
+  unitCostCents  Float
   lineTotalCents Int
 
   purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
@@ -758,36 +766,39 @@ model AuditLog {
 // ──────────────────────────────────────────────────────────────────────────────
 
 model Invoice {
-  id                 String    @id @default(cuid())
-  locationId         String
-  supplierId         String
-  poId               String?
-  eventId            String?
+  id                  String    @id @default(cuid())
+  locationId          String
+  supplierId          String
+  poId                String?
+  eventId             String?
   // Shared cost covering every event (bulk cups, tent, etc.). Mutually
   // exclusive with eventId. Split evenly across events in per-event P&L;
   // counted once in overall totals.
-  appliesToAllEvents Boolean   @default(false)
+  appliesToAllEvents  Boolean   @default(false)
   // What the bill was for (Ingredients & Supplies, Packaging, Equipment...).
   // Free-text so custom values already saved never get clobbered by preset
   // changes — see src/lib/gc-categories.ts INVOICE_CATEGORIES.
-  category           String?
-  invoiceNumber      String
-  invoiceDate        DateTime
-  dateReceived       DateTime
-  subtotalCents      Int       @default(0)
-  gstCents           Int       @default(0)
-  pstCents           Int       @default(0)
-  shippingCents      Int       @default(0)
-  rebateCents        Int       @default(0)
-  totalCents         Int       @default(0)
-  internalMemo       String?
+  category            String?
+  invoiceNumber       String
+  invoiceDate         DateTime
+  dateReceived        DateTime
+  subtotalCents       Int       @default(0)
+  // The typed amount, kept while line items stand in for it, so removing the
+  // last line brings the bill's own figure back.
+  manualSubtotalCents Int?
+  gstCents            Int       @default(0)
+  pstCents            Int       @default(0)
+  shippingCents       Int       @default(0)
+  rebateCents         Int       @default(0)
+  totalCents          Int       @default(0)
+  internalMemo        String?
   // Photo of the paper invoice, stored as a compressed JPEG data URL
   // (client-side downscaled; ~200-500 KB). Null when no photo attached.
-  imageDataUrl       String?
-  closedAt           DateTime?
-  createdById        String
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  imageDataUrl        String?
+  closedAt            DateTime?
+  createdById         String
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   location    Location            @relation(fields: [locationId], references: [id], onDelete: Cascade)
   supplier    Supplier            @relation(fields: [supplierId], references: [id])
@@ -813,7 +824,7 @@ model InvoiceItem {
   ingredientId   String
   qty            Float
   unit           String
-  unitCostCents  Int
+  unitCostCents  Float
   lineTotalCents Int
 
   invoice    Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)

@@ -4,6 +4,7 @@ import { scopeFor } from "@/lib/scope";
 import { prisma } from "@/lib/prisma";
 import { businessDayFromIso } from "@/lib/date";
 import { toCents } from "@/lib/money";
+import { reopenSaleLog } from "@/modules/sales/log-cursor";
 import { writeAudit } from "@/lib/audit";
 import { applySquareToClose } from "@/modules/cash/square-close";
 
@@ -149,13 +150,15 @@ export async function POST(req: Request) {
     dayUpdated = 1;
   } else {
     await prisma.dailySales.create({ data: dayData });
+    await reopenSaleLog(prisma, scope.locationId, businessDate);
     dayCreated = 1;
   }
 
   // What Square knows about the day's close (card takings, expected), and
   // nothing it does not — see applySquareToClose.
   const cashCloseTouched = await applySquareToClose(prisma, {
-    locationId: scope.locationId, businessDate, netCents, cardCents,
+    locationId: scope.locationId, businessDate, netCents,
+    cardCents: get(lookup, ["Card", "Credit", "Card sales"]) === undefined ? null : cardCents,
   });
 
   await writeAudit({

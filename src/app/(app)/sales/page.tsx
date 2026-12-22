@@ -171,8 +171,8 @@ export default async function SalesPage({
           />
         </StatTileRow>
 
-        {/* Premix is sold in bags ($14.99 / $15.99: Original Masala, Rose,
-            Cardamom, or rung through as an open amount), so it gets a card of
+        {/* Premix is sold in bags (Original Masala, Rose & Cardamom, or rung
+            through as an open amount), so it gets a card of
             its own rather than disappearing into the cup totals. It is still
             inside the totals above; this is the same money, shown apart. */}
         {premix && (
@@ -357,8 +357,8 @@ export default async function SalesPage({
                   href={linkWith({ sort: s.key })}
                   aria-current={sort === s.key ? "true" : undefined}
                   className={cn(
-                    "rounded-md px-2 py-1 transition-colors",
-                    sort === s.key ? "bg-highlight font-semibold text-highlight-foreground" : "hover:bg-accent",
+                    "relative rounded-full px-3 py-1 transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']",
+                    sort === s.key ? "bg-foreground/[0.08] font-semibold text-foreground" : "text-muted-foreground hover:bg-accent",
                   )}
                 >
                   {s.label}

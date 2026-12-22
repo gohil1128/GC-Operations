@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { requireCapability } from "@/lib/scope";
+import { locationTimezone } from "@/lib/location-tz";
 import { listIngredients, listCounts } from "@/modules/inventory/queries";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { fmtDateTime } from "@/lib/date";
+import { fmtInstant } from "@/lib/date";
 import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { CountEntryGrid } from "./_components/count-entry-grid";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 export default async function CountsPage() {
   const scope = await requireCapability("inventoryCount");
+  const tz = await locationTimezone(scope.locationId);
   const [ingredients, counts] = await Promise.all([listIngredients(scope.businessId), listCounts(scope.locationId)]);
   return (
     <div>
@@ -32,7 +34,7 @@ export default async function CountsPage() {
         </Card>
         <Card>
           <CardHeader><CardTitle>Recent counts</CardTitle></CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="overflow-hidden rounded-b-[inherit] p-0">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -43,12 +45,12 @@ export default async function CountsPage() {
               </TableHeader>
               <TableBody>
                 {counts.map((c) => {
-                  const totalVarCents = c.lines.reduce((a, l) => a + Math.abs(l.varianceCostCents), 0);
+                  const totalVarCents = c.lines.reduce((a, l) => a + l.varianceCostCents, 0);
                   return (
                     <TableRow key={c.id}>
-                      <TableCell className="text-muted-foreground">{fmtDateTime(c.countedAt)}</TableCell>
+                      <TableCell className="text-muted-foreground">{fmtInstant(c.countedAt, tz)}</TableCell>
                       <TableCell className="num">{c.lines.length}</TableCell>
-                      <TableCell className="text-right num text-destructive">{formatMoney(totalVarCents)}</TableCell>
+                      <TableCell className={`text-right num ${totalVarCents < 0 ? "text-destructive" : totalVarCents > 0 ? "text-success" : ""}`}>{formatMoney(totalVarCents, { signed: true })}</TableCell>
                     </TableRow>
                   );
                 })}

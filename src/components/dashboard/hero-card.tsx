@@ -37,6 +37,7 @@ export function HeroCard({
   labelSlot,
   syncSlot,
   delta,
+  emptyNote,
   days,
   canCloseDrawer,
   canLogInvoice,
@@ -48,6 +49,8 @@ export function HeroCard({
   /** A sync button, shown beside the report link when something is connected. */
   syncSlot?: React.ReactNode;
   delta: { text: string; up: boolean; vs: string } | null;
+  /** What stands in for the comparison when there is none. */
+  emptyNote: string;
   days: TradingDay[];
   canCloseDrawer: boolean;
   canLogInvoice: boolean;
@@ -77,7 +80,7 @@ export function HeroCard({
                 vs {delta.vs}
               </>
             ) : (
-              "No earlier event to compare"
+              emptyNote
             )}
           </div>
         </div>
@@ -110,7 +113,7 @@ export function HeroCard({
             <div className="flex h-[168px] items-end justify-between gap-3 sm:gap-3">
               {days.map((d, i) => (
                 <div key={d.businessDate.toISOString()} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-                  <span className={cn("num mb-2 text-[10.5px] font-semibold leading-none tabular-nums", i === last ? "text-foreground" : "text-muted-foreground")}>
+                  <span className={cn("num mb-2 text-[11px] font-semibold leading-none tabular-nums", i === last ? "text-foreground" : "text-muted-foreground")}>
                     {compact(d.netSalesCents)}
                   </span>
                   <div className="relative flex h-[146px] w-full max-w-[34px] items-end">
@@ -143,8 +146,8 @@ export function HeroCard({
               </span>
             ))}
           </div>
-          <p aria-hidden className="mt-2 flex items-center justify-center gap-2 text-[10.5px] text-muted-foreground">
-            <span className="w-5 border-t border-dashed border-foreground/40" /> {days.length}-day average {compact(avg)}
+          <p aria-hidden className="mt-2 flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
+            <span className="w-5 border-t border-dashed border-foreground/40" /> Average of the last {days.length} trading day{days.length === 1 ? "" : "s"} {compact(avg)}
           </p>
           <figcaption className="sr-only">
             Net sales on the last {days.length} trading days:{" "}

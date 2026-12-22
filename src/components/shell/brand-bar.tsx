@@ -9,7 +9,7 @@ import { BrandLogo } from "@/components/brand-logo";
 export function BrandBar({ businessName }: { businessName: string }) {
   const [logoFailed, setLogoFailed] = React.useState(false);
   return (
-    <Link href="/dashboard" className="flex shrink-0 items-center gap-2">
+    <Link href="/dashboard" aria-label={`${businessName}, home`} className="flex shrink-0 items-center gap-2">
       {!logoFailed ? (
         <BrandLogo alt={businessName} className="h-10 w-auto sm:h-11" onError={() => setLogoFailed(true)} />
       ) : (

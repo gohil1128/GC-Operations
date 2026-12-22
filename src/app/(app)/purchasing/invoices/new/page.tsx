@@ -6,6 +6,8 @@ import { listActiveEvents } from "@/modules/events/queries";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { todayIsoIn } from "@/lib/date";
+import { locationTimezone } from "@/lib/location-tz";
 import { NewInvoiceForm } from "../../_components/new-invoice-form";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +19,7 @@ export default async function NewInvoicePage() {
     listActiveEvents(scope.businessId),
   ]);
   const eventProps = events.map((e) => ({ id: e.id, name: e.name, color: e.color }));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIsoIn(await locationTimezone(scope.locationId));
   return (
     <div>
       <PageHeader

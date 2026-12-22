@@ -13,7 +13,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "relative inline-flex h-9 items-center justify-center rounded-full bg-muted p-1 text-muted-foreground",
+      "relative inline-flex h-11 items-center lg:h-9 justify-center rounded-full bg-muted p-1 text-muted-foreground",
       className,
     )}
     {...props}
@@ -46,7 +46,7 @@ const TabsTrigger = React.forwardRef<
       // No background of its own any more: the travelling pill behind it is
       // the background. relative + z-10 keeps the label above it, and the
       // colour still switches here because that is per-tab, not per-pill.
-      "lg-press relative z-10 inline-flex items-center justify-center whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:text-espresso-foreground",
+      "lg-press relative z-10 inline-flex items-center justify-center whitespace-nowrap h-full rounded-full px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:text-espresso-foreground",
       className
     )}
     {...props}

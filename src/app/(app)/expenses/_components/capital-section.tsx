@@ -3,6 +3,7 @@ import { EventMark } from "@/components/event-mark";
 import * as React from "react";
 import { formatMoney } from "@/lib/money";
 import { useRouter } from "next/navigation";
+import { deviceTodayIso, fmtBusinessDate } from "@/lib/date";
 import { Plus, Wrench, Pencil, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,8 @@ type Asset = {
   notes: string;
   event: { id: string; name: string; color: string | null } | null;
   monthlyDepreciationDollars: number;
-  netBookValueDollars: number;
+  /** Null once sold or written off. */
+  netBookValueDollars: number | null;
 };
 
 type Event = { id: string; name: string; color: string | null };
@@ -52,7 +54,7 @@ const STATUS_LABEL: Record<Asset["status"], string> = {
 export function CapitalSection({ assets, events }: { assets: Asset[]; events: Event[] }) {
   const inService = assets.filter((a) => a.status === "IN_SERVICE");
   const totalInvested = inService.reduce((a, x) => a + x.purchasePriceDollars, 0);
-  const totalNbv = inService.reduce((a, x) => a + x.netBookValueDollars, 0);
+  const totalNbv = inService.reduce((a, x) => a + (x.netBookValueDollars ?? 0), 0);
   const totalMonthlyDep = inService.reduce((a, x) => a + x.monthlyDepreciationDollars, 0);
 
   return (
@@ -62,21 +64,18 @@ export function CapitalSection({ assets, events }: { assets: Asset[]; events: Ev
           <CardTitle className="flex flex-wrap items-center gap-2">
             <Wrench className="h-4 w-4 text-warning" />
             Capital equipment
-            <Badge variant="muted" className="ml-1">Separate from opex</Badge>
           </CardTitle>
           <CardDescription>
-            High-cost equipment — hot holding unit, tea dispenser, fridge, etc. Tracked apart from
-            regular operating expenses so EBITDA isn&apos;t distorted by one-time purchases.
-            Optional straight-line depreciation gives you a monthly cost number.
+            Big one-time purchases, kept out of everyday expenses so they don&apos;t distort profit.
           </CardDescription>
         </div>
         <div className="shrink-0"><NewAssetButton events={events} /></div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/30 p-3 text-center">
+        <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/30 p-3">
           <Stat label="Total invested" value={money(totalInvested)} sub={`${inService.length} in service`} />
-          <Stat label="Net book value" value={money(totalNbv)} sub="Today, after depreciation" />
-          <Stat label="Monthly depreciation" value={money(totalMonthlyDep)} sub="Straight-line, in-service" />
+          <Stat label="Net book value" value={money(totalNbv)} sub="today" />
+          <Stat label="Depreciation" value={money(totalMonthlyDep)} sub="a month" />
         </div>
 
         {assets.length === 0 ? (
@@ -107,7 +106,7 @@ export function CapitalSection({ assets, events }: { assets: Asset[]; events: Ev
                       <div className="text-2xs text-muted-foreground">
                         {a.category ?? "—"}
                         {a.vendor ? ` · ${a.vendor}` : ""}
-                        {" · "}bought {a.purchaseDate}
+                        {" · "}bought {fmtBusinessDate(a.purchaseDate)}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -122,7 +121,7 @@ export function CapitalSection({ assets, events }: { assets: Asset[]; events: Ev
                     <TableCell className="text-right num text-muted-foreground">
                       {a.usefulLifeMonths ? `${a.usefulLifeMonths}mo` : "—"}
                     </TableCell>
-                    <TableCell className="text-right num">{money(a.netBookValueDollars)}</TableCell>
+                    <TableCell className="text-right num">{a.netBookValueDollars === null ? "—" : money(a.netBookValueDollars)}</TableCell>
                     <TableCell>
                       <Badge variant={a.status === "IN_SERVICE" ? "success" : a.status === "SOLD" ? "muted" : "destructive"}>
                         {STATUS_LABEL[a.status]}
@@ -145,7 +144,7 @@ export function CapitalSection({ assets, events }: { assets: Asset[]; events: Ev
             </Table>
             </TableOnDesktop>
 
-            <MobileList className="p-3">
+            <MobileList>
               {assets.map((a) => (
                 <MobileRow
                   key={a.id}
@@ -169,9 +168,9 @@ export function CapitalSection({ assets, events }: { assets: Asset[]; events: Ev
                     </>
                   }
                 >
-                  <MobileField label="Net book" value={money(a.netBookValueDollars)} />
+                  <MobileField label="Net book" value={a.netBookValueDollars === null ? "—" : money(a.netBookValueDollars)} />
                   <MobileField label="Life" value={a.usefulLifeMonths ? `${a.usefulLifeMonths} mo` : "—"} />
-                  <MobileField label="Bought" value={a.purchaseDate} />
+                  <MobileField label="Bought" value={fmtBusinessDate(a.purchaseDate)} />
                 </MobileRow>
               ))}
               {assets.length === 0 && <MobileEmpty>No capital equipment yet.</MobileEmpty>}
@@ -197,7 +196,7 @@ function NewAssetButton({ events }: { events: Event[] }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = deviceTodayIso();
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>

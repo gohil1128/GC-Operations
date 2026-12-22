@@ -72,37 +72,16 @@ export function monthsSince(start: Date, t: Date): number {
   return whole + (t.getTime() - a.getTime()) / (b.getTime() - a.getTime());
 }
 
-// Aggregate capital position for the dashboard:
-//   - totalInvested: sum of every IN_SERVICE asset's purchase price
-//   - depreciationCents: depreciation for the given window
-//   - netBookValueCents: invested − cumulative depreciation through `to`
-//   - count
-export async function getCapitalSummary(params: {
-  locationId: string;
-  from: Date;
-  to: Date;
-  eventId?: string | null;
-}) {
-  const where: any = { locationId: params.locationId };
-  if (params.eventId) where.eventId = params.eventId;
-  const assets = await prisma.capitalAsset.findMany({ where });
-  const inService = assets.filter((a) => a.status === "IN_SERVICE");
+/** What one month of an asset costs while it is in service and still has life left. */
+export function monthlyDepreciationCents(asset: Parameters<typeof depreciationForPeriod>[0], today: Date): number {
+  const life = asset.usefulLifeMonths ?? 0;
+  if (life <= 0 || asset.status !== "IN_SERVICE" || today < asset.purchaseDate) return 0;
+  if (monthsSince(asset.purchaseDate, today) >= life) return 0;
+  return Math.round(Math.max(0, asset.purchasePriceCents - asset.salvageValueCents) / life);
+}
 
-  let totalInvested = 0;
-  let depreciation = 0;
-  let netBookValue = 0;
-  for (const a of inService) {
-    totalInvested += a.purchasePriceCents;
-    depreciation += depreciationForPeriod(a, params.from, params.to);
-    const cumulativeDep = depreciationForPeriod(a, a.purchaseDate, params.to);
-    const nbv = Math.max(a.salvageValueCents, a.purchasePriceCents - cumulativeDep);
-    netBookValue += nbv;
-  }
-
-  return {
-    count: inService.length,
-    totalInvestedCents: totalInvested,
-    depreciationCents: depreciation,
-    netBookValueCents: netBookValue,
-  };
+/** Book value today, or null once the asset is sold or written off: it is no longer on the books. */
+export function netBookValueCents(asset: Parameters<typeof depreciationForPeriod>[0], today: Date): number | null {
+  if (asset.status !== "IN_SERVICE") return null;
+  return Math.max(asset.salvageValueCents, asset.purchasePriceCents - depreciationForPeriod(asset, asset.purchaseDate, today));
 }
