@@ -53,6 +53,11 @@ describe("routes reachable without a session", () => {
     for (const path of ["/api/push", "/api/push/subscribe"]) expect(publicExact.has(path), `${path} must NOT be public`).toBe(false);
   });
 
+  it("opens the two hub endpoints, and nothing around them", () => {
+    // God's Chai Hub has no session here. Each checks a signed, one-minute pass.
+    expect([...publicExact].filter((p) => p.startsWith("/api/hub")).sort()).toEqual(["/api/hub/signin", "/api/hub/summary"]);
+  });
+
   it("keeps the app itself private", () => {
     for (const path of ["/dashboard", "/cash", "/settings", "/reports", "/events", "/sales"]) {
       expect(publicExact.has(path), `${path} must NOT be public`).toBe(false);

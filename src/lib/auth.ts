@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/lib/auth.config";
 import { can, type Capability } from "@/lib/permissions";
 import { findOrCreateGoogleUser, verifiedEmail } from "@/modules/auth/google";
+import { hubAccount } from "@/modules/hub/account";
+import { readPass } from "@/modules/hub/pass";
 import { writeAudit } from "@/lib/audit";
 import { notifyJoinRequest } from "@/modules/push/send";
 import {
@@ -139,6 +141,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: user.role,
           businessId: user.businessId,
         } as unknown as { id: string };
+      },
+    }),
+    // Opened from God's Chai Hub: a one-minute pass the hub signed. See src/modules/hub.
+    Credentials({
+      id: "hub",
+      credentials: { pass: {} },
+      async authorize(raw) {
+        const pass = readPass((raw as { pass?: unknown } | undefined)?.pass, "signin");
+        const user = pass && (await hubAccount(pass.email));
+        if (!user) return null;
+        return { id: user.id, email: user.email, name: user.name, role: user.role, businessId: user.businessId } as unknown as { id: string };
       },
     }),
   ],

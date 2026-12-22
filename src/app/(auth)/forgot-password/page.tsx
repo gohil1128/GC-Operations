@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
     <AuthCard
       title="Reset your password"
       description="Enter the address you sign in with and we'll send a link to choose a new password."
-      footer={<Link href="/login" className="hover:underline">Back to sign in</Link>}
+      footer={<Link href="/login?own=1" className="hover:underline">Back to sign in</Link>}
     >
       {state?.ok ? (
         <p className="rounded-2xl bg-success-muted px-4 py-3 text-[13px] leading-relaxed text-success">
