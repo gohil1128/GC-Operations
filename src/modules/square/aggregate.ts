@@ -36,6 +36,17 @@ export type ItemTotals = {
   category?: string;
 };
 
+/** One line as it was rung up, with its moment. The sales log is made of these. */
+export type SoldLine = {
+  orderId: string;
+  lineKey: string;
+  soldAt: Date;
+  itemName: string;
+  qty: number;
+  netCents: number;
+  taxCents: number;
+};
+
 export type DayTotals = {
   day: string; // YYYY-MM-DD
   sales: number;
@@ -46,6 +57,7 @@ export type DayTotals = {
   cashCents: number;
   otherCents: number;
   items: Map<string, ItemTotals>;
+  lines: SoldLine[];
 };
 
 /** Square sends amounts as integers in the smallest unit; older payloads sometimes as strings. */
@@ -106,7 +118,7 @@ export function aggregateOrders(
   const dayFor = (key: string): DayTotals => {
     let d = days.get(key);
     if (!d) {
-      d = { day: key, sales: 0, netCents: 0, taxCents: 0, tipsCents: 0, cardCents: 0, cashCents: 0, otherCents: 0, items: new Map() };
+      d = { day: key, sales: 0, netCents: 0, taxCents: 0, tipsCents: 0, cardCents: 0, cashCents: 0, otherCents: 0, items: new Map(), lines: [] };
       days.set(key, d);
     }
     return d;
@@ -130,8 +142,9 @@ export function aggregateOrders(
     const d = dayFor(dayKeyInZone(o.closed_at, timeZone));
     const lines = o.line_items ?? [];
     const seen = new Set<string>();
+    const soldAt = new Date(o.closed_at);
 
-    for (const l of lines) {
+    for (const [n, l] of lines.entries()) {
       const tax = cents(l.total_tax_money);
       const net = cents(l.total_money) - tax;
       const k = rowKey(l, premixNames);
@@ -143,10 +156,11 @@ export function aggregateOrders(
       if (!seen.has(i.name)) { i.txCount++; seen.add(i.name); }
       d.netCents += net;
       d.taxCents += tax;
+      d.lines.push({ orderId: o.id, lineKey: String(n), soldAt, itemName: k.name, qty: qtyOf(l), netCents: net, taxCents: tax });
     }
 
-    for (const r of o.returns ?? []) {
-      for (const l of r.return_line_items ?? []) {
+    for (const [rn, r] of (o.returns ?? []).entries()) {
+      for (const [n, l] of (r.return_line_items ?? []).entries()) {
         const tax = cents(l.total_tax_money);
         const net = cents(l.total_money) - tax;
         const k = rowKey(l, premixNames);
@@ -156,6 +170,7 @@ export function aggregateOrders(
         i.taxCents -= tax;
         d.netCents -= net;
         d.taxCents -= tax;
+        d.lines.push({ orderId: o.id, lineKey: `r${rn}.${n}`, soldAt, itemName: k.name, qty: -qtyOf(l), netCents: -net, taxCents: -tax });
       }
     }
 

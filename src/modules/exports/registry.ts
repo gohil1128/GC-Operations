@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/prisma";
 import type { Scope } from "@/lib/scope";
 import type { SectionKey } from "@/modules/section-lock/sections";
 import { fromCents } from "@/lib/money";
@@ -20,6 +21,8 @@ import {
   listEmployeesForExport,
   listEventsForExport,
 } from "./queries";
+import { saleLogRows } from "@/modules/sales/log";
+import { stampInZone } from "@/lib/date";
 
 export type ExportGroup = "Sales" | "Purchasing" | "Money" | "Inventory" | "Labor" | "Reference";
 
@@ -49,6 +52,9 @@ export type ExportDef = {
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
 const money = (cents: number) => fromCents(cents).toFixed(2);
+
+const businessTimezone = async (businessId: string) =>
+  (await prisma.business.findUnique({ where: { id: businessId }, select: { timezone: true } }))?.timezone ?? "UTC";
 
 const EXPENSE_LABEL = new Map(EXPENSE_CATEGORIES.map((c) => [c.value, c.label]));
 
@@ -98,9 +104,9 @@ export const EXPORTS: ExportDef[] = [
     description: "Every sales day: net sales, tax, tips, transactions, source.",
     group: "Sales",
     build: async ({ scope }) => {
-      const data = await listDailySalesForExport(scope.locationId);
+      const [data, tz] = await Promise.all([listDailySalesForExport(scope.locationId), businessTimezone(scope.businessId)]);
       return {
-        columns: ["date", "netSales", "tax", "tips", "transactions", "source", "event"],
+        columns: ["date", "netSales", "tax", "tips", "transactions", "source", "event", "recordedAt"],
         rows: data.map((s) => ({
           date: iso(s.businessDate),
           netSales: money(s.netSalesCents),
@@ -109,6 +115,7 @@ export const EXPORTS: ExportDef[] = [
           transactions: s.guestCount,
           source: s.source,
           event: s.event?.name ?? "",
+          recordedAt: stampInZone(s.createdAt, tz),
         })),
       };
     },
@@ -119,9 +126,9 @@ export const EXPORTS: ExportDef[] = [
     description: "Per-item sales lines from the Square item CSV — qty, revenue, tax.",
     group: "Sales",
     build: async ({ scope }) => {
-      const data = await listSalesItemsForExport(scope.locationId);
+      const [data, tz] = await Promise.all([listSalesItemsForExport(scope.locationId), businessTimezone(scope.businessId)]);
       return {
-        columns: ["date", "item", "category", "qty", "netSales", "tax", "transactions", "event"],
+        columns: ["date", "item", "category", "qty", "netSales", "tax", "transactions", "event", "recordedAt"],
         rows: data.map((i) => ({
           date: iso(i.businessDate),
           item: i.itemName,
@@ -131,9 +138,23 @@ export const EXPORTS: ExportDef[] = [
           tax: money(i.taxCents),
           transactions: i.txCount,
           event: i.event?.name ?? "",
+          recordedAt: stampInZone(i.createdAt, tz),
         })),
       };
     },
+  },
+  {
+    key: "sales-log",
+    label: "Sales log with times",
+    description: "Every item sold with its date, time and hour, and when it was recorded in the app.",
+    group: "Sales",
+    build: async ({ scope }) => ({
+      columns: ["date", "time", "hour", "item", "category", "qty", "netSales", "tax", "event", "recordedAt", "order"],
+      rows: (await saleLogRows(scope.locationId, await businessTimezone(scope.businessId))).map((l) => ({
+        date: l.day, time: l.time, hour: l.hour, item: l.itemName, category: l.category, qty: l.qty,
+        netSales: money(l.netSalesCents), tax: money(l.taxCents), event: l.event, recordedAt: l.recordedAt, order: l.orderId,
+      })),
+    }),
   },
   {
     key: "weekly",

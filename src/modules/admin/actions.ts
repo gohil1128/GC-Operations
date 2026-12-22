@@ -54,6 +54,7 @@ export async function wipeBusinessDataAction() {
       prisma.cashClose.deleteMany({ where: { locationId: { in: locationIds } } }),
       prisma.deposit.deleteMany({ where: { locationId: { in: locationIds } } }),
       prisma.dailySales.deleteMany({ where: { locationId: { in: locationIds } } }),
+      prisma.saleLine.deleteMany({ where: { locationId: { in: locationIds } } }),
       prisma.reportSnapshot.deleteMany({ where: { businessId: scope.businessId } }),
 
       // Expenses reference Vendor (SET NULL) and Event (NoAction) — clear before both

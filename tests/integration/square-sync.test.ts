@@ -313,3 +313,55 @@ describe("one day on its own", () => {
     expect(calls.search).toBe(0);
   });
 });
+
+describe("the sales log", () => {
+  const lines = () => db.saleLine.findMany({ where: { locationId: ids.locationId }, orderBy: [{ soldAt: "asc" }, { lineKey: "asc" }] });
+  const importDay = (iso: string, over: Record<string, unknown> = {}) => db.dailySales.create({
+    data: { locationId: ids.locationId, businessDate: businessDayFromIso(iso), netSalesCents: 99999, source: "POS", createdAt: new Date(`${addDaysIso(iso, 2)}T12:00:00Z`), ...over },
+  });
+
+  it("stamps each line with when it sold, and keeps when it was first recorded", async () => {
+    const d = addDaysIso(today, -1);
+    const { deps } = fakeSquare([sale(d, { id: "a" })]);
+    await sync(deps);
+    const [first] = await lines();
+    expect(first).toMatchObject({ itemName: "Masala Chai", qty: 1, netSalesCents: 500, orderId: "a" });
+    expect(first.soldAt.toISOString()).toBe(at(d));
+    const early = new Date("2026-01-01T00:00:00Z");
+    await db.saleLine.updateMany({ where: { locationId: ids.locationId }, data: { recordedAt: early } });
+    await sync(deps);
+    const again = await lines();
+    expect(again).toHaveLength(1);
+    expect(again[0].recordedAt).toEqual(early);
+  });
+
+  it("fills in older imported days without touching their totals, only for days the app has", async () => {
+    const old = addDaysIso(today, -60), older = addDaysIso(today, -90), missing = addDaysIso(today, -70);
+    await importDay(old);
+    await importDay(older, { source: "MANUAL" });
+    const { deps } = fakeSquare([sale(old), sale(older), sale(missing)]);
+    const r = await sync(deps);
+    expect(r).toMatchObject({ logDaysAdded: 2, logPending: false });
+    const got = await lines();
+    expect(got.map((l) => l.soldAt.toISOString())).toEqual([at(older), at(old)]);
+    expect(got[1].recordedAt.toISOString()).toBe(new Date(`${addDaysIso(old, 2)}T12:00:00Z`).toISOString());
+    expect(await dayRow(old)).toMatchObject({ netSalesCents: 99999 });
+    expect(await dayRow(older)).toMatchObject({ netSalesCents: 99999, source: "MANUAL" });
+    expect((await conn()).saleLogFromDay).toBe(older);
+  });
+
+  it("picks up where it stopped when a run is out of time", async () => {
+    const old = addDaysIso(today, -60);
+    await importDay(old);
+    const { deps } = fakeSquare([sale(old)]);
+    let calls = 0;
+    const t0 = Date.now();
+    // Time runs out partway through the older days.
+    const r = await sync({ ...deps, now: () => new Date(t0 + (calls++ > 8 ? 60_000 : 0)) });
+    expect(r.logPending).toBe(true);
+    expect(await lines()).toHaveLength(0);
+    const r2 = await sync(deps);
+    expect(r2.logPending).toBe(false);
+    expect(await lines()).toHaveLength(1);
+  });
+});

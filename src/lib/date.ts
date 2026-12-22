@@ -253,3 +253,13 @@ export function businessDaysWindow(first: Date, last: Date, timeZone: string): {
     end: new Date(instantFromWallTime(`${iso(next)}T00:00`, timeZone).getTime() - 1),
   };
 }
+
+/** A sortable date and time in a named zone, e.g. "2026-12-05 15:42". For exports. */
+export function stampInZone(value: Date, timeZone: string): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(value).map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}

@@ -19,6 +19,7 @@ export async function deleteImportedDayAction(iso: string) {
   const [salesDeleted, itemsDeleted] = await prisma.$transaction([
     prisma.dailySales.deleteMany({ where: { locationId: scope.locationId, businessDate } }),
     prisma.salesItem.deleteMany({ where: { locationId: scope.locationId, businessDate } }),
+    prisma.saleLine.deleteMany({ where: { locationId: scope.locationId, businessDate } }),
   ]);
 
   await writeAudit({
@@ -40,9 +41,12 @@ export async function deleteImportedEventDataAction(eventId: string) {
   const ev = await prisma.event.findFirst({ where: { id: eventId, businessId: scope.businessId } });
   if (!ev) throw new Error("Event not found");
 
+  // The sales log has no event of its own: it goes with the event's days.
+  const days = await prisma.dailySales.findMany({ where: { locationId: scope.locationId, eventId }, select: { businessDate: true } });
   const [salesDeleted, itemsDeleted] = await prisma.$transaction([
     prisma.dailySales.deleteMany({ where: { locationId: scope.locationId, eventId } }),
     prisma.salesItem.deleteMany({ where: { locationId: scope.locationId, eventId } }),
+    prisma.saleLine.deleteMany({ where: { locationId: scope.locationId, businessDate: { in: days.map((d) => d.businessDate) } } }),
   ]);
 
   await writeAudit({
@@ -67,6 +71,7 @@ export async function deleteAllImportedAction() {
   const [salesDeleted, itemsDeleted] = await prisma.$transaction([
     prisma.dailySales.deleteMany({ where: { locationId: scope.locationId } }),
     prisma.salesItem.deleteMany({ where: { locationId: scope.locationId } }),
+    prisma.saleLine.deleteMany({ where: { locationId: scope.locationId } }),
   ]);
 
   await writeAudit({

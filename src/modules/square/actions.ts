@@ -33,7 +33,11 @@ function describe(r: SyncResult): Reply {
   const bits = [`${plural(r.ordersRead, "order")} read`, `${plural(r.daysWritten, "day")} updated`];
   if (r.manualDaysKept.length) bits.push(`${plural(r.manualDaysKept.length, "hand-entered day")} left as they were`);
   if (r.foreignCurrency) bits.push(`${plural(r.foreignCurrency, "sale")} in another currency left out`);
-  return done(`${bits.join(", ")}.${r.partial ? " More history to go — it continues on the next sync." : ""}`);
+  if (r.logDaysAdded) bits.push(`sale times added to ${plural(r.logDaysAdded, "older day")}`);
+  const more = r.partial
+    ? " More history to go — it continues on the next sync."
+    : r.logPending ? " Older days still need their sale times — sync again to continue." : "";
+  return done(`${bits.join(", ")}.${more}`);
 }
 
 async function connectionForScope() {

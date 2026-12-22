@@ -147,6 +147,7 @@ model Location {
   invoices          Invoice[]
   expenses          Expense[]
   salesItems        SalesItem[]
+  saleLines         SaleLine[]
   capitalAssets     CapitalAsset[]
   mailConnections   MailConnection[]
   squareConnections SquareConnection[]
@@ -650,6 +651,34 @@ model SalesItem {
   @@index([itemName])
 }
 
+// The sales log: one row per line on a Square order, with the moment it sold.
+// DailySales and SalesItem stay the totals every screen reads; this is the
+// record behind them. The event is deliberately not stored — it is the day's
+// tag (DailySales.eventId), which people change after the fact.
+model SaleLine {
+  id            String   @id @default(cuid())
+  locationId    String
+  // The business day the sale is filed under, same convention as DailySales.
+  businessDate  DateTime
+  // When Square recorded the sale (the order's closed_at): an exact instant.
+  soldAt        DateTime
+  orderId       String
+  // Position on the order: "0", "1"… or "r0.0" for a returned line.
+  lineKey       String
+  itemName      String
+  // Negative on a refund, like the money.
+  qty           Float
+  netSalesCents Int
+  taxCents      Int      @default(0)
+  // When this sale was first recorded in the app. Kept when a day is re-read.
+  recordedAt    DateTime @default(now())
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, orderId, lineKey])
+  @@index([locationId, businessDate, soldAt])
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 // Events (promo / pop-up tags for analysis filters)
 // ──────────────────────────────────────────────────────────────────────────────
@@ -760,22 +789,22 @@ model Invoice {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  location    Location       @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  supplier    Supplier       @relation(fields: [supplierId], references: [id])
-  po          PurchaseOrder? @relation(fields: [poId], references: [id])
-  event       Event?         @relation(fields: [eventId], references: [id])
-  createdBy   User           @relation(fields: [createdById], references: [id])
+  location    Location            @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  supplier    Supplier            @relation(fields: [supplierId], references: [id])
+  po          PurchaseOrder?      @relation(fields: [poId], references: [id])
+  event       Event?              @relation(fields: [eventId], references: [id])
+  createdBy   User                @relation(fields: [createdById], references: [id])
   items       InvoiceItem[]
   // Set when the invoice was logged from an email. A back-relation only: the
   // foreign key lives on MailMessage, so this adds no column to Invoice.
   mailMessage MailMessage?
+  // Pages beyond the first: every image or PDF attached after imageDataUrl.
+  attachments InvoiceAttachment[]
 
   @@unique([supplierId, invoiceNumber])
   @@index([locationId, invoiceDate])
   @@index([supplierId])
   @@index([eventId])
-  // Pages beyond the first: every image or PDF attached after imageDataUrl.
-  attachments        InvoiceAttachment[]
 }
 
 model InvoiceItem {
@@ -1060,6 +1089,10 @@ model SquareConnection {
   // It only moves forward when a run finishes those days, so a run that runs
   // out of time is picked up by the next one rather than leaving a gap.
   syncedThroughDay  String
+  // The sales log (SaleLine) is complete from this day (YYYY-MM-DD) forward.
+  // Each sync walks it back towards the oldest sales day in the app. Null
+  // until the first run that keeps the log.
+  saleLogFromDay    String?
   // Set while a run is in progress, so two runs never write the same days.
   runningSince      DateTime?
   lastSyncAt        DateTime?
@@ -1068,10 +1101,10 @@ model SquareConnection {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  location    Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  connectedBy User     @relation(fields: [connectedById], references: [id])
-  runs              SquareSyncRun[]
+  business    Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location    Location        @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  connectedBy User            @relation(fields: [connectedById], references: [id])
+  runs        SquareSyncRun[]
 }
 
 // A further page attached to an invoice: the second and later photos or PDFs

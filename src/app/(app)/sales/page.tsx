@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Clock, Download } from "lucide-react";
 import { requireCapability } from "@/lib/scope";
 import { resolveEventScope, listEventOptions } from "@/modules/dashboard/event-scope";
 import { getActiveEvent } from "@/modules/events/queries";
@@ -97,6 +97,11 @@ export default async function SalesPage({
           activeLabel={range.label}
           basePath="/sales"
         />
+        <Button asChild variant="outline" size="sm" className="max-sm:h-10 max-sm:w-10 max-sm:rounded-full max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground">
+          <Link href={`/sales/log?event=${range.key}`} aria-label="Sales log with times">
+            <Clock className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="max-sm:sr-only">Times</span>
+          </Link>
+        </Button>
         <Button asChild variant="outline" size="sm" className="max-sm:h-10 max-sm:w-10 max-sm:rounded-full max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground">
           <a href="/api/exports/sales-items" download aria-label="Download CSV">
             <Download className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="max-sm:sr-only">CSV</span>
