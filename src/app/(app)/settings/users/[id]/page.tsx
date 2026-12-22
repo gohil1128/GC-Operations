@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireCapability } from "@/lib/scope";
+import { locationTimezone } from "@/lib/location-tz";
 import { getUserProfile, listOtherUsers } from "@/modules/users/queries";
 import { getReassignableCounts } from "@/modules/users/actions";
 import { PageHeader } from "@/components/page-header";
@@ -8,7 +9,7 @@ import { StatTile, StatTileRow } from "@/components/stat-tile";
 import { UserRowActions } from "../_components/user-row-actions";
 import { ReassignCard } from "./_components/reassign-card";
 import { formatMoney } from "@/lib/money";
-import { fmtDate } from "@/lib/date";
+import { fmtInstant } from "@/lib/date";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export const dynamic = "force-dynamic";
 */
 export default async function UserProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const scope = await requireCapability("settings");
+  const tz = await locationTimezone(scope.locationId);
 
   const { id } = await params;
   const profile = await getUserProfile(scope.businessId, id);
@@ -45,7 +47,7 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
           </Link>
         }
         title={user.name}
-        description={`${user.email} · ${ROLE_LABELS[user.role]} · joined ${fmtDate(user.createdAt)}${isSelf ? " · you" : ""}${user.mustChangePassword ? " · still on a temporary password" : ""}`}
+        description={`${user.email} · ${ROLE_LABELS[user.role]} · joined ${fmtInstant(user.createdAt, tz, false)}${isSelf ? " · you" : ""}${user.mustChangePassword ? " · still on a temporary password" : ""}`}
         actions={
           <UserRowActions
             userId={user.id}
@@ -65,7 +67,7 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
           {stats.lastActiveAt && (
             <>
               {" "}
-              · last activity <span className="text-foreground">{fmtDate(stats.lastActiveAt)}</span>
+              · last activity <span className="text-foreground">{fmtInstant(stats.lastActiveAt, tz, false)}</span>
             </>
           )}
         </p>

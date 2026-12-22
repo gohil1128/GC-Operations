@@ -60,7 +60,8 @@ export async function updateEventAction(id: string, formData: FormData) {
     endDate: formData.get("endDate"),
     color: formData.get("color"),
     notes: formData.get("notes"),
-    isActive: formData.get("isActive") !== "false",
+    // An unticked box sends nothing at all, so only a ticked one means active.
+    isActive: formData.get("isActive") === "true",
     feeDollars: formData.get("feeDollars") ?? 0,
     feeNote: formData.get("feeNote"),
   });
@@ -91,9 +92,11 @@ export async function deleteEventAction(id: string) {
   // Destructive by design: deleting an event also deletes the sales data tagged
   // to it (DailySales + per-item SalesItem). Invoices and cash closes are
   // PRESERVED — they're financial records — and simply lose the event tag.
+  const days = await prisma.dailySales.findMany({ where: { eventId: id }, select: { locationId: true, businessDate: true } });
   const [salesDeleted, itemsDeleted] = await prisma.$transaction([
     prisma.dailySales.deleteMany({ where: { eventId: id } }),
     prisma.salesItem.deleteMany({ where: { eventId: id } }),
+    prisma.saleLine.deleteMany({ where: { OR: days } }),
     prisma.cashClose.updateMany({ where: { eventId: id }, data: { eventId: null } }),
     prisma.invoice.updateMany({ where: { eventId: id }, data: { eventId: null } }),
     prisma.event.delete({ where: { id } }),

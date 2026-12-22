@@ -42,7 +42,7 @@ export function EventSection({
           {note}
         </p>
       )}
-      <div className={cn(count === 0 ? "px-4 py-6 sm:px-5" : "p-2 sm:p-3")}>
+      <div className={cn(count === 0 ? "px-4 py-6 sm:px-5" : "lg:p-3")}>
         {count === 0 ? (
           <p className="text-sm text-muted-foreground">{empty ?? "Nothing recorded."}</p>
         ) : (

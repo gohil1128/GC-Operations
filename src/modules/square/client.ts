@@ -59,7 +59,7 @@ export type SquareOrder = {
   line_items?: SquareLineItem[] | null;
   returns?: { return_line_items?: SquareReturnLineItem[] | null }[] | null;
   tenders?: { id?: string; type?: string | null; amount_money?: Money; tip_money?: Money }[] | null;
-  refunds?: { tender_id?: string | null; amount_money?: Money; status?: string | null }[] | null;
+  refunds?: { id?: string | null; /** The order the refund is for. */ transaction_id?: string | null; tender_id?: string | null; amount_money?: Money; status?: string | null }[] | null;
   total_tip_money?: Money;
   return_amounts?: { tip_money?: Money } | null;
 };
@@ -71,6 +71,8 @@ export interface SquareClient {
   locations(): Promise<SquareLocation[]>;
   /** One page of COMPLETED orders closed in [startAt, endAt), oldest first. */
   searchOrders(opts: { locationIds: string[]; startAt: Date; endAt: Date; cursor?: string }): Promise<{ orders: SquareOrder[]; cursor?: string }>;
+  /** Specific orders by id, for the sale behind a refund. */
+  ordersById(ids: string[]): Promise<SquareOrder[]>;
   /** Category name for each catalog item variation id it can resolve. */
   categoriesFor(variationIds: string[]): Promise<Map<string, string>>;
 }
@@ -222,6 +224,15 @@ export function createSquareClient(accessToken: string): SquareClient {
         },
       });
       return { orders: r.orders ?? [], cursor: r.cursor || undefined };
+    },
+
+    async ordersById(ids) {
+      const out: SquareOrder[] = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const r = await call<{ orders?: SquareOrder[] }>("/orders/batch-retrieve", { method: "POST", body: { order_ids: ids.slice(i, i + 100) } });
+        out.push(...(r.orders ?? []));
+      }
+      return out;
     },
 
     async categoriesFor(variationIds) {

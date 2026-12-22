@@ -80,9 +80,10 @@ export async function deleteItemSalesAction(itemName: string) {
   const name = itemName.trim();
   if (!name) throw new Error("Missing item");
 
-  const res = await prisma.salesItem.deleteMany({
-    where: { locationId: scope.locationId, itemName: name },
-  });
+  const [res] = await prisma.$transaction([
+    prisma.salesItem.deleteMany({ where: { locationId: scope.locationId, itemName: name } }),
+    prisma.saleLine.deleteMany({ where: { locationId: scope.locationId, itemName: name } }),
+  ]);
 
   await writeAudit({
     businessId: scope.businessId,

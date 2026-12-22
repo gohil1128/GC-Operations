@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
   Everything this location has bought before, as an order list.
 
   Built from invoice line items and purchase-order lines: one entry per
-  ingredient, carrying who it was last bought from, at what price and in what
+  ingredient (orders that were really sent, not drafts), carrying who it was last bought from, at what price and in what
   unit, when, and how many times. Invoices logged from email carry totals only
   (no lines), so they cannot add items here.
 */
@@ -34,7 +34,7 @@ export async function listOrderableItems(locationId: string, businessId: string)
       },
     }),
     prisma.purchaseOrderItem.findMany({
-      where: { purchaseOrder: { locationId, status: { not: "CANCELLED" } } },
+      where: { purchaseOrder: { locationId, status: { in: ["SENT", "RECEIVED"] } } },
       select: {
         ingredientId: true, qtyOrdered: true, unit: true, unitCostCents: true,
         purchaseOrder: { select: { orderedAt: true, supplierId: true, supplier: { select: { name: true } } } },
@@ -55,13 +55,16 @@ export async function listOrderableItems(locationId: string, businessId: string)
   ];
   if (buys.length === 0) return [];
 
+  // By day: an order placed the same day as its bill must not outrank what was
+  // actually paid. Invoices come first in the list, so they win a tie.
+  const day = (d: Date) => d.toISOString().slice(0, 10);
   const latest = new Map<string, Buy & { times: number }>();
   for (const b of buys) {
     const cur = latest.get(b.ingredientId);
     if (!cur) latest.set(b.ingredientId, { ...b, times: 1 });
     else {
       const times = cur.times + 1;
-      latest.set(b.ingredientId, b.at > cur.at ? { ...b, times } : { ...cur, times });
+      latest.set(b.ingredientId, day(b.at) > day(cur.at) ? { ...b, times } : { ...cur, times });
     }
   }
 

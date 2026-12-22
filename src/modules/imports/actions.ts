@@ -7,9 +7,8 @@ import { writeAudit } from "@/lib/audit";
 import { dayStartInstant } from "@/lib/date";
 
 // Delete all imported sales (DailySales + per-item SalesItem) for a single
-// business day at the active location. CashClose rows are left intact — the
-// CSV importers only *update* their splits, they don't create them — but we
-// zero out the cash/credit split we may have written so the close isn't stale.
+// business day at the active location. CashClose rows are left as they are: a
+// close records that somebody counted a drawer, whatever happens to the sales.
 export async function deleteImportedDayAction(iso: string) {
   await requireOwner();
   const scope = await getScope();
@@ -19,6 +18,7 @@ export async function deleteImportedDayAction(iso: string) {
   const [salesDeleted, itemsDeleted] = await prisma.$transaction([
     prisma.dailySales.deleteMany({ where: { locationId: scope.locationId, businessDate } }),
     prisma.salesItem.deleteMany({ where: { locationId: scope.locationId, businessDate } }),
+    prisma.saleLine.deleteMany({ where: { locationId: scope.locationId, businessDate } }),
   ]);
 
   await writeAudit({
@@ -40,9 +40,12 @@ export async function deleteImportedEventDataAction(eventId: string) {
   const ev = await prisma.event.findFirst({ where: { id: eventId, businessId: scope.businessId } });
   if (!ev) throw new Error("Event not found");
 
+  // The sales log has no event of its own: it goes with the event's days.
+  const days = await prisma.dailySales.findMany({ where: { locationId: scope.locationId, eventId }, select: { businessDate: true } });
   const [salesDeleted, itemsDeleted] = await prisma.$transaction([
     prisma.dailySales.deleteMany({ where: { locationId: scope.locationId, eventId } }),
     prisma.salesItem.deleteMany({ where: { locationId: scope.locationId, eventId } }),
+    prisma.saleLine.deleteMany({ where: { locationId: scope.locationId, businessDate: { in: days.map((d) => d.businessDate) } } }),
   ]);
 
   await writeAudit({
@@ -67,6 +70,7 @@ export async function deleteAllImportedAction() {
   const [salesDeleted, itemsDeleted] = await prisma.$transaction([
     prisma.dailySales.deleteMany({ where: { locationId: scope.locationId } }),
     prisma.salesItem.deleteMany({ where: { locationId: scope.locationId } }),
+    prisma.saleLine.deleteMany({ where: { locationId: scope.locationId } }),
   ]);
 
   await writeAudit({
@@ -151,7 +155,10 @@ export async function tagImportedTodayAction(eventId: string) {
   ]);
   if (!ev) throw new Error("Event not found.");
   const since = dayStartInstant(business?.timezone ?? "UTC");
-  const where = { locationId: scope.locationId, createdAt: { gte: since } };
+  // By day, items with their day: an item row added today to yesterday's day
+  // belongs with yesterday, or the event gets items whose sales are elsewhere.
+  const fresh = await prisma.dailySales.findMany({ where: { locationId: scope.locationId, createdAt: { gte: since } }, select: { businessDate: true } });
+  const where = { locationId: scope.locationId, businessDate: { in: fresh.map((d) => d.businessDate) } };
   const [sales, items] = await prisma.$transaction([
     prisma.dailySales.updateMany({ where, data: { eventId } }),
     prisma.salesItem.updateMany({ where, data: { eventId } }),

@@ -3,6 +3,7 @@ import { EventMark } from "@/components/event-mark";
 import * as React from "react";
 import { formatMoney } from "@/lib/money";
 import { useRouter } from "next/navigation";
+import { deviceTodayIso } from "@/lib/date";
 import { Plus, Calendar, Trash2, AlertTriangle, Loader2, Pencil } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -89,7 +90,7 @@ function NewEventButton() {
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
   const router = useRouter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = deviceTodayIso();
   const [color, setColor] = React.useState(PALETTE[0]);
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setColor(PALETTE[0]); }}>

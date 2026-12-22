@@ -206,7 +206,7 @@ export function ItemsManager({ items, recipes }: { items: Item[]; recipes: Recip
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-7 w-7"
+                      className="h-10 w-10 lg:h-7 lg:w-7"
                       disabled={busy !== null}
                       onClick={() => setConfirm({ itemName: i.itemName })}
                       aria-label={`Delete ${i.itemName} sales`}

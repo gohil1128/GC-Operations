@@ -7,7 +7,7 @@ import { TableOnDesktop, MobileList, MobileRow, MobileField, MobileEmpty } from 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatMoney } from "@/lib/money";
+import { formatUnitCost } from "@/lib/money";
 import { NewIngredientButton } from "./_components/new-ingredient";
 import { EditIngredientButton } from "./_components/edit-ingredient";
 import { DeleteButton } from "@/components/delete-button";
@@ -44,8 +44,9 @@ export default async function InventoryPage() {
         }
         actions={
           <>
-            <Button asChild variant="outline" size="sm"><Link href="/inventory/counts"><ClipboardList className="h-3.5 w-3.5" /> Counts</Link></Button>
-            <Button asChild variant="outline" size="sm"><Link href="/inventory/variance"><FileBarChart className="h-3.5 w-3.5" /> Variance</Link></Button>
+            {/* On a phone the tabs above already go to both. */}
+            <Button asChild variant="outline" size="sm" className="max-lg:hidden"><Link href="/inventory/counts"><ClipboardList className="h-3.5 w-3.5" /> Counts</Link></Button>
+            <Button asChild variant="outline" size="sm" className="max-lg:hidden"><Link href="/inventory/variance"><FileBarChart className="h-3.5 w-3.5" /> Variance</Link></Button>
             <NewIngredientButton />
           </>
         }
@@ -83,7 +84,7 @@ export default async function InventoryPage() {
                     </TableCell>
                     <TableCell className="text-right num text-muted-foreground">{i.parLevel.toFixed(2)}</TableCell>
                     <TableCell className="text-right num text-muted-foreground">{i.reorderPoint.toFixed(2)}</TableCell>
-                    <TableCell className="text-right num">{formatMoney(i.lastCostCents)}</TableCell>
+                    <TableCell className="text-right num">{formatUnitCost(i.lastCostCents)}</TableCell>
                     <TableCell className="text-right">
                       {low ? <Badge variant="danger">Low</Badge> : <Badge variant="muted">OK</Badge>}
                     </TableCell>
@@ -129,7 +130,7 @@ export default async function InventoryPage() {
                 <MobileRow
                   key={i.id}
                   title={
-                    <Link href={`/inventory/${i.id}`} className="hover:underline">{i.name}</Link>
+                    <Link href={`/inventory/${i.id}`} className="-my-2 block truncate py-2 hover:underline">{i.name}</Link>
                   }
                   subtitle={[i.category, i.supplier?.name].filter(Boolean).join(" · ") || undefined}
                   meta={
@@ -167,7 +168,7 @@ export default async function InventoryPage() {
                 >
                   <MobileField label="Par" value={i.parLevel.toFixed(2)} />
                   <MobileField label="Reorder pt" value={i.reorderPoint.toFixed(2)} />
-                  <MobileField label="Last cost" value={formatMoney(i.lastCostCents)} />
+                  <MobileField label="Last cost" value={formatUnitCost(i.lastCostCents)} />
                 </MobileRow>
               );
             })}

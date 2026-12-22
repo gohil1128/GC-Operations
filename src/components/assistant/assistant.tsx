@@ -3,7 +3,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Check, Copy, Download, FileText, Loader2, Sparkles, SquarePen, X } from "lucide-react";
+import { ArrowUp, Check, Copy, Download, FileText, Loader2, RotateCcw, Sparkles, Square, SquarePen, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { readTurn } from "@/modules/assistant/stream";
 
@@ -33,18 +33,34 @@ function textOf(m: Msg): string {
 
 export function AssistantButton() {
   const [open, setOpen] = React.useState(false);
+  // The assistant takes a history entry, so the phone's back gesture and the
+  // browser's back button close it instead of leaving the page underneath.
+  React.useEffect(() => {
+    if (!open) return;
+    const onPop = () => setOpen(false);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [open]);
+  const show = () => {
+    window.history.pushState({ ...(window.history.state ?? {}), assistant: true }, "");
+    setOpen(true);
+  };
+  const close = React.useCallback(() => {
+    if (window.history.state?.assistant) window.history.back(); // popstate closes it
+    else setOpen(false);
+  }, []);
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={show}
         aria-label="Open the assistant"
         title="Assistant"
         className="lg-press grid h-10 w-10 place-items-center rounded-full text-foreground hover:bg-foreground/[0.06]"
       >
         <Sparkles className="h-[18px] w-[18px]" aria-hidden />
       </button>
-      {open && <AssistantSheet onClose={() => setOpen(false)} />}
+      {open && <AssistantSheet onClose={close} />}
     </>
   );
 }
@@ -58,6 +74,9 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [retry, setRetry] = React.useState<string | null>(null);
+  const [thinkingIdx, setThinkingIdx] = React.useState(0);
+  const abortRef = React.useRef<AbortController | null>(null);
   // The answer as it is written, and what it is doing meanwhile; both clear when the turn ends.
   const [draft, setDraft] = React.useState("");
   const [status, setStatus] = React.useState<string | null>(null);
@@ -86,6 +105,14 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
   React.useEffect(() => {
     if (busy) endRef.current?.scrollIntoView({ block: "end" });
   }, [busy, draft, status]);
+  // Until a status line arrives, the line under the spark changes now and then.
+  React.useEffect(() => {
+    if (!busy) { setThinkingIdx(0); return; }
+    const t = setInterval(() => setThinkingIdx((i) => i + 1), 2400);
+    return () => clearInterval(t);
+  }, [busy]);
+  // Leaving mid-answer stops the request rather than leaving it running.
+  React.useEffect(() => () => abortRef.current?.abort(), []);
 
   // The box grows with what is typed, up to its max height, like a chat app.
   React.useEffect(() => {
@@ -107,8 +134,11 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     setInput("");
     setBusy(true);
     setError(null);
+    setRetry(null);
+    const ac = new AbortController();
+    abortRef.current = ac;
     try {
-      const res = await fetch("/api/assistant", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: next }) });
+      const res = await fetch("/api/assistant", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: next }), signal: ac.signal });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? "The assistant could not answer just now.");
@@ -121,16 +151,24 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
       const after = data.messages.length;
       const pending = data.pending ?? [];
       const files = data.files ?? [];
+      const replied = data.messages.slice(next.length).some((m) => m.role === "assistant" && textOf(m));
+      if (!replied && !pending.length && !files.length) throw new Error("No answer came back.");
       setMessages(data.messages);
       if (pending.length) setCards((c) => [...c, ...pending.map((p) => ({ ...p, status: "waiting" as const, after }))]);
       if (files.length) setReports((r) => [...r, { files, after }]);
       if (data.stop === "refusal") setError("The assistant declined that one.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      // Take the question back off the screen. Stopped: it goes back in the
+      // box. Failed: the reason shows, with Retry to send it again.
       setMessages(messages);
       setNotes(notes);
-      setInput(text);
+      if ((e as Error).name === "AbortError") setInput(text);
+      else {
+        setError(e instanceof Error ? e.message : "Something went wrong.");
+        setRetry(text);
+      }
     } finally {
+      abortRef.current = null;
       setBusy(false);
       setDraft("");
       setStatus(null);
@@ -156,7 +194,8 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     setCards((cs) => cs.map((c) => (c.token === token ? { ...c, status: "dismissed" } : c)));
     setNotes((n) => [...n, `Not confirmed (cancelled by the user): ${card?.summary ?? ""}`]);
   };
-  const reset = () => { setMessages([]); setCards([]); setNotes([]); setReports([]); setError(null); };
+  const stop = () => abortRef.current?.abort();
+  const reset = () => { abortRef.current?.abort(); setMessages([]); setCards([]); setNotes([]); setReports([]); setError(null); setRetry(null); };
 
   // What to show: the person's words and the assistant's replies, with each
   // prepared change or report placed after the reply that made it.
@@ -168,7 +207,7 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
       if (parts) {
         rows.push(
           m.role === "user" ? (
-            <div key={`m${i}`} className="max-w-[85%] self-end whitespace-pre-wrap rounded-3xl bg-muted px-4 py-3 text-[15px] leading-relaxed">
+            <div key={`m${i}`} className="assistant-in max-w-[85%] self-end whitespace-pre-wrap rounded-3xl bg-muted px-4 py-3 text-[15px] leading-relaxed">
               {parts}
             </div>
           ) : (
@@ -182,7 +221,9 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
     for (const c of cards.filter((c) => c.after === i + 1)) rows.push(<Card key={c.token} c={c} onConfirm={confirm} onDismiss={dismiss} />);
     reports.forEach((r, j) => { if (r.after === i + 1) rows.push(<ReportCard key={`r${j}`} r={r} />); });
   });
-  const empty = rows.length === 0;
+  const empty = rows.length === 0 && !busy;
+  const last = messages[messages.length - 1];
+  const lastIsReply = !!last && last.role === "assistant" && !!textOf(last);
 
   const composer = (
     <form
@@ -199,14 +240,27 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
         aria-label="Message the assistant"
         className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"
       />
-      <button
-        type="submit"
-        disabled={busy || !input.trim()}
-        aria-label="Send"
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-highlight text-highlight-foreground transition-opacity disabled:opacity-30"
-      >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
-      </button>
+      {busy ? (
+        // Its own key, and the tap's default cancelled: otherwise React reuses
+        // this button as the Send button the moment the answer is cancelled,
+        // and the same tap submits the question straight back.
+        <button
+          key="stop" type="button" onClick={(e) => { e.preventDefault(); stop(); }} aria-label="Stop"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-foreground text-background"
+        >
+          <Square className="h-3.5 w-3.5 fill-current" />
+        </button>
+      ) : (
+        <button
+          key="send"
+          type="submit"
+          disabled={!input.trim()}
+          aria-label="Send"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-highlight text-highlight-foreground transition-opacity disabled:opacity-30"
+        >
+          <ArrowUp className="h-5 w-5" />
+        </button>
+      )}
     </form>
   );
 
@@ -243,11 +297,23 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
               </div>
             )}
             {busy && (!draft || status) && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-                <Sparkles className="h-4 w-4 animate-pulse text-brand-ink" aria-hidden /> {status ?? "Thinking…"}
+              <div className="assistant-in flex items-center gap-3" role="status" aria-live="polite">
+                <Spark spinning />
+                <span className="assistant-shimmer text-[15px]">{status ?? THINKING[thinkingIdx % THINKING.length]}</span>
               </div>
             )}
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {busy && draft && !status && <Spark spinning />}
+            {!busy && lastIsReply && !error && <Spark />}
+            {error && (
+              <div className="assistant-in flex flex-wrap items-center gap-3 text-sm">
+                <span className="text-destructive">{error}</span>
+                {retry && (
+                  <button type="button" onClick={() => { setError(null); void send(retry); }} className="inline-flex h-9 items-center gap-2 rounded-full bg-muted px-4 font-medium text-foreground hover:bg-muted/70">
+                    <RotateCcw className="h-3.5 w-3.5" /> Retry
+                  </button>
+                )}
+              </div>
+            )}
             <div ref={endRef} />
           </div>
         )}
@@ -266,7 +332,16 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
-          {empty && error && <p className="mb-2 text-center text-sm text-destructive">{error}</p>}
+          {empty && error && (
+            <div className="mb-2 flex flex-wrap items-center justify-center gap-3 text-sm">
+              <span className="text-destructive">{error}</span>
+              {retry && (
+                <button type="button" onClick={() => { setError(null); void send(retry); }} className="inline-flex h-9 items-center gap-2 rounded-full bg-muted px-4 font-medium text-foreground hover:bg-muted/70">
+                  <RotateCcw className="h-3.5 w-3.5" /> Retry
+                </button>
+              )}
+            </div>
+          )}
           {composer}
         </div>
         <p className="mx-auto mt-2 max-w-2xl text-center text-2xs text-muted-foreground">
@@ -275,6 +350,28 @@ function AssistantSheet({ onClose }: { onClose: () => void }) {
       </div>
     </div>,
     document.body,
+  );
+}
+
+const THINKING = ["Thinking…", "Looking through your data…", "Adding it up…", "Checking the numbers…", "Almost there…"];
+
+/*
+  The assistant's mark: eight soft rays. At rest it sits under the last reply;
+  while waiting it turns and breathes, ray by ray. Still for anyone who has
+  asked their device for less motion.
+*/
+function Spark({ spinning = false }: { spinning?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={cn("h-6 w-6 shrink-0 text-highlight", spinning && "assistant-spark")}>
+      {Array.from({ length: 8 }, (_, k) => (
+        <rect
+          key={k} x="10.75" y="1.5" width="2.5" height="8" rx="1.25" fill="currentColor"
+          transform={`rotate(${k * 45} 12 12)`}
+          className={spinning ? "assistant-ray" : undefined}
+          style={spinning ? { animationDelay: `${k * 0.12}s` } : undefined}
+        />
+      ))}
+    </svg>
   );
 }
 

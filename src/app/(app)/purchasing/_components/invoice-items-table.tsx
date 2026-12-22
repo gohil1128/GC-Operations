@@ -13,6 +13,7 @@ import { CategorySelect } from "@/components/ui/category-select";
 import { INGREDIENT_CATEGORIES } from "@/lib/gc-categories";
 import { addInvoiceItemAction, removeInvoiceItemAction } from "@/modules/invoices/actions";
 import { quickCreateIngredientAction } from "@/modules/inventory/actions";
+import { formatUnitCost, lineTotalCents, toUnitCents } from "@/lib/money";
 import { toast } from "@/components/ui/use-toast";
 
 type Item = {
@@ -74,7 +75,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
       setCreateOpen(false);
       setPicked(created);
       setQ(created.name);
-      setCost((created.lastCostCents / 100).toFixed(2));
+      setCost(String(Number((created.lastCostCents / 100).toFixed(6))));
       setQty("1");
     } catch (err: any) {
       toast({ title: "Could not create", description: String(err?.message ?? err), variant: "destructive" });
@@ -95,7 +96,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
 
   const pick = (ing: Ingredient) => {
     setPicked(ing);
-    setCost((ing.lastCostCents / 100).toFixed(2));
+    setCost(String(Number((ing.lastCostCents / 100).toFixed(6))));
   };
 
   const add = () => {
@@ -117,7 +118,8 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
   const remove = (itemId: string, name: string) => {
     start(async () => {
       try {
-        await removeInvoiceItemAction(invoiceId, itemId);
+        const res = await removeInvoiceItemAction(invoiceId, itemId);
+        if ("error" in res) { toast({ title: "Not removed", description: res.error, variant: "destructive" }); return; }
         toast({ title: `${name} removed` });
         router.refresh();
       } catch (err: any) {
@@ -126,7 +128,8 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
     });
   };
 
-  const lineTotalPreview = (Number(qty) || 0) * (Number(cost) || 0);
+  // The same rounding the server stores.
+  const lineTotalPreview = lineTotalCents(Number(qty) || 0, toUnitCents(cost)) / 100;
 
   return (
     <div className="space-y-4">
@@ -150,7 +153,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
                 <TableCell className="text-muted-foreground">{it.category ?? "—"}</TableCell>
                 <TableCell className="text-right num">{it.qty.toFixed(2)}</TableCell>
                 <TableCell className="text-muted-foreground text-xs">{it.unit}</TableCell>
-                <TableCell className="text-right num">{fmt(it.unitCostDollars)}</TableCell>
+                <TableCell className="text-right num">{formatUnitCost(it.unitCostDollars * 100)}</TableCell>
                 <TableCell className="text-right num font-medium">{fmt(it.lineTotalDollars)}</TableCell>
                 {!readOnly && (
                   <TableCell>
@@ -181,7 +184,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
               <label className="text-xs">Search ingredient (name or SKU)</label>
               <div className="relative">
                 <Search className="h-3.5 w-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input className="pl-7" placeholder="e.g. milk, MLK01" value={q} onChange={(e) => { setQ(e.target.value); setPicked(null); }} />
+                <Input aria-label="Search ingredient" className="pl-7" placeholder="e.g. milk, MLK01" value={q} onChange={(e) => { setQ(e.target.value); setPicked(null); }} />
               </div>
               {q && !picked && (
                 <div className="rounded border bg-popover max-h-56 overflow-y-auto text-sm">
@@ -201,7 +204,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
                           {ing.sku ? `${ing.sku} · ` : ""}{ing.category ?? "—"} · {ing.unit}
                         </div>
                       </div>
-                      <Badge variant="muted" className="num shrink-0">${(ing.lastCostCents/100).toFixed(2)}</Badge>
+                      <Badge variant="muted" className="num shrink-0">{formatUnitCost(ing.lastCostCents)}</Badge>
                     </button>
                   ))}
                   <button
@@ -226,11 +229,11 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
             </div>
             <div className="grid gap-2">
               <label className="text-xs">Qty</label>
-              <Input type="number" step="0.01" min="0.01" value={qty} onChange={(e) => setQty(e.target.value)} className="w-24 num text-right" />
+              <Input type="number" step="any" min="0" aria-label="Quantity" value={qty} onChange={(e) => setQty(e.target.value)} className="w-24 num text-right" />
             </div>
             <div className="grid gap-2">
               <label className="text-xs">$/unit</label>
-              <Input type="number" step="0.01" min="0" value={cost} onChange={(e) => setCost(e.target.value)} className="w-28 num text-right" />
+              <Input type="number" step="any" min="0" aria-label="Unit cost in dollars" value={cost} onChange={(e) => setCost(e.target.value)} className="w-28 num text-right" />
             </div>
             <div className="grid gap-2">
               <label className="text-xs">Line</label>
@@ -265,7 +268,7 @@ export function InvoiceItemsTable({ invoiceId, supplierId, items, readOnly }: { 
                 <Input
                   id="qi-cost"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   value={newCost}
                   onChange={(e) => setNewCost(e.target.value)}

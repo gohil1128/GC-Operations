@@ -45,9 +45,11 @@ export async function saveCashCloseAction(payload: unknown) {
   const businessDate = businessDayFromIso(parsed.businessDate);
 
   const openingCents = toCents(parsed.openingDollars);
-  const closingCents = toCents(parsed.closingDollars);
   const cashCents = toCents(parsed.cashDollars);
   const creditCents = toCents(parsed.creditDollars);
+  // What the till closed with is the count plus the card slips. The form has no
+  // field for it, and sent back whatever the first save had come to.
+  const closingCents = cashCents + creditCents;
   const safeCountCents = toCents(parsed.safeCountDollars);
   const paidInCents = toCents(parsed.paidInDollars);
   const expectedCents = toCents(parsed.expectedDollars);

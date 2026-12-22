@@ -8,7 +8,7 @@ import { EventSection, Money, Num } from "./_components/section";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TableOnDesktop, MobileList, MobileRow, MobileField } from "@/components/mobile-list";
 import { Badge } from "@/components/ui/badge";
-import { fmtDate } from "@/lib/date";
+import { fmtBusinessDate as fmtDate } from "@/lib/date";
 import { formatMoney, formatPercent } from "@/lib/money";
 import { EXPENSE_CATEGORIES } from "@/modules/expenses/queries";
 
@@ -87,31 +87,31 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
         {column && (
           <EventSection title="Profit & loss" count={null} subtitle="The event's column from the P&L statement.">
-            <dl className="num divide-y divide-border text-[13px]">
+            <dl className="num divide-y divide-border-soft px-4 py-2 text-[13px] lg:px-2 lg:py-0">
               <PnlLine label="Net sales" value={formatMoney(column.netSalesCents)} strong />
               {/* Cost lines with nothing recorded are dropped rather than
                   printed as a column of em-dashes. Net sales and profit always
                   show, so the card never loses its anchors. */}
-              {column.cogsCents > 0 && (
+              {column.cogsCents !== 0 && (
                 <PnlLine label="Cost of goods" value={formatMoney(-column.cogsCents)} muted />
               )}
               {/* The line between what the chai cost and what the day cost.
                   Only where there is a cost of goods to subtract — otherwise
                   it would just restate net sales. */}
-              {column.cogsCents > 0 && (
+              {column.cogsCents !== 0 && (
                 <PnlLine
                   label="Gross profit"
-                  value={`${formatMoney(column.grossProfitCents)} (${formatPercent(column.grossMarginPct)})`}
+                  value={column.netSalesCents > 0 ? `${formatMoney(column.grossProfitCents)} (${formatPercent(column.grossMarginPct)})` : formatMoney(column.grossProfitCents)}
                   strong
                 />
               )}
-              {column.laborCents > 0 && (
+              {column.laborCents !== 0 && (
                 <PnlLine label="Labor" value={formatMoney(-column.laborCents)} muted />
               )}
-              {column.opexCents > 0 && (
+              {column.opexCents !== 0 && (
                 <PnlLine label="Operating expenses" value={formatMoney(-column.opexCents)} muted />
               )}
-              {column.feeCents > 0 && (
+              {column.feeCents !== 0 && (
                 <PnlLine label="Event fees" value={formatMoney(-column.feeCents)} muted />
               )}
               {column.cogsCents + column.laborCents + column.opexCents + column.feeCents === 0 && (
@@ -325,7 +325,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                         {inv.invoiceNumber ?? "—"}
                       </TableCell>
                       <Money muted>{inv.totalCents}</Money>
-                      <Money>{Math.round(inv.totalCents / shared.shareDiv)}</Money>
+                      <Money>{inv.shareCents}</Money>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -338,7 +338,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                   href={`/purchasing/invoices/${inv.id}`}
                   title={inv.supplier.name}
                   subtitle={`${inv.invoiceNumber ?? "No number"} · ${fmtDate(inv.invoiceDate, "MMM d")}`}
-                  meta={formatMoney(Math.round(inv.totalCents / shared.shareDiv))}
+                  meta={formatMoney(inv.shareCents)}
                 >
                   <MobileField label="Full total" value={formatMoney(inv.totalCents)} />
                   <MobileField label="Split across" value={`${shared.shareDiv} events`} />
@@ -350,9 +350,10 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
         {/* ── Expenses ──────────────────────────────────────────────────── */}
         <EventSection
-          title="Operating expenses"
+          title="Expenses logged"
           count={expenses.length}
           subtitle={formatMoney(totals.expensesCents)}
+          note={expenses.length > 0 ? "Rent, marketing and equipment bills are under Invoices. The P&L's operating expenses line adds both." : undefined}
           empty="No expenses tagged to this event."
         >
           <TableOnDesktop>
@@ -402,7 +403,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           title="Labor"
           count={labor.length}
           subtitle={formatMoney(totals.laborCents)}
-          note="Shifts carry no event tag, so these are the shifts worked inside the event's dates rather than shifts attributed to it."
+          note={labor.some((l) => l.sharedWith > 1) ? "Shifts worked on the event's dates. A day with two events splits each shift between them." : "Shifts worked on the event's dates."}
           empty="No shifts recorded inside this event's dates."
         >
           <TableOnDesktop>
@@ -419,7 +420,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               <TableBody>
                 {labor.map((l) => (
                   <TableRow key={l.id}>
-                    <TableCell>{fmtDate(l.start)}</TableCell>
+                    <TableCell>{fmtDate(l.day)}</TableCell>
                     <TableCell className="font-medium">{l.employee}</TableCell>
                     <TableCell className="num text-right">{(l.minutes / 60).toFixed(2)}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
@@ -436,7 +437,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               <MobileRow
                 key={l.id}
                 title={l.employee}
-                subtitle={`${fmtDate(l.start, "MMM d")} · ${l.actual ? "Clocked" : "Scheduled"}`}
+                subtitle={`${fmtDate(l.day, "MMM d")} · ${l.actual ? "Clocked" : "Scheduled"}`}
                 meta={formatMoney(l.costCents)}
               >
                 <MobileField label="Hours" value={(l.minutes / 60).toFixed(2)} />

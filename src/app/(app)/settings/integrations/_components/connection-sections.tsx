@@ -5,7 +5,7 @@ import { listImportedDays } from "@/modules/imports/queries";
 import { listItemCatalog } from "@/modules/items/queries";
 import { listItemRecipeLinks } from "@/modules/items/costing";
 import { listRecipes } from "@/modules/recipes/queries";
-import { fmtDate } from "@/lib/date";
+import { fmtBusinessDate as fmtDate } from "@/lib/date";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

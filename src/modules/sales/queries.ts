@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeCategory } from "@/modules/items/categories";
+import { itemCategories } from "@/modules/items/item-category";
 import { getItemCosts } from "@/modules/items/costing";
 
 /*
@@ -64,17 +65,13 @@ export async function getSalesBreakdown(params: {
     thousands of rows, deserialised on every page view, to produce one line per
     menu item.
 
-    groupBy returns one row per (item, category) pair instead: bounded by the
-    size of the menu, not by how long the customer has been trading. The rest of
-    this function is unchanged, because it only ever needed the totals.
-
-    Grouped by category as well as name so normalizeCategory still has its raw
-    input; an item that changed category mid-life arrives as two groups and is
-    merged below, exactly as it was when the rows were merged one by one.
+    groupBy returns one row per item instead: bounded by the size of the menu,
+    not by how long the customer has been trading. The category comes from
+    itemCategories, the one answer every screen uses.
   */
-  const [groups, tradingDays, costs, dayTotals] = await Promise.all([
+  const [groups, tradingDays, costs, dayTotals, categories] = await Promise.all([
     prisma.salesItem.groupBy({
-      by: ["itemName", "category"],
+      by: ["itemName"],
       where: {
         locationId: params.locationId,
         businessDate: { gte: params.from, lte: params.to },
@@ -105,22 +102,16 @@ export async function getSalesBreakdown(params: {
       },
       _sum: { netSalesCents: true },
     }),
+    itemCategories(params.locationId),
   ]);
 
   const byItem = new Map<string, ItemRow>();
   for (const g of groups) {
-    const category = normalizeCategory(g.category, g.itemName);
-    const existing = byItem.get(g.itemName);
+    const category = normalizeCategory(categories.get(g.itemName) ?? null, g.itemName);
     const qty = g._sum.qty ?? 0;
     const netSalesCents = g._sum.netSalesCents ?? 0;
     const taxCents = g._sum.taxCents ?? 0;
     const txCount = g._sum.txCount ?? 0;
-    if (existing) {
-      existing.qty += qty;
-      existing.netSalesCents += netSalesCents;
-      existing.taxCents += taxCents;
-      existing.txCount += txCount;
-    } else {
       byItem.set(g.itemName, {
         itemName: g.itemName,
         category,
@@ -135,7 +126,6 @@ export async function getSalesBreakdown(params: {
         profitCents: null,
         marginPct: null,
       });
-    }
   }
 
   // Cost every item that has a recipe against it. Quantities are summed first,

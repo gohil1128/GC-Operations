@@ -1,4 +1,4 @@
-import { fmtDate } from "@/lib/date";
+import { fmtInstant } from "@/lib/date";
 
 /*
   The last few runs of a sync or scan, folded away under its card: when, who
@@ -13,7 +13,7 @@ export type RunRow = {
   partial?: boolean;
 };
 
-export function RunHistory({ title, runs, empty }: { title: string; runs: RunRow[]; empty: string }) {
+export function RunHistory({ title, runs, empty, timeZone }: { title: string; runs: RunRow[]; empty: string; timeZone: string }) {
   return (
     <details className="group rounded-2xl bg-muted/40">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
@@ -37,7 +37,7 @@ export function RunHistory({ title, runs, empty }: { title: string; runs: RunRow
                 </span>
                 <span className="text-muted-foreground">{r.trigger === "cron" ? "Automatic" : "You pressed it"}</span>
               </span>
-              <span className="num shrink-0 text-muted-foreground">{fmtDate(r.at, "MMM d, h:mm a")}</span>
+              <span className="num shrink-0 text-muted-foreground">{fmtInstant(r.at, timeZone)}</span>
             </li>
           ))}
         </ul>

@@ -2,7 +2,7 @@ import { EventMark } from "@/components/event-mark";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { formatMoney, APP_LOCALE } from "@/lib/money";
-import { fmtDate } from "@/lib/date";
+import { fmtBusinessDate as fmtDate } from "@/lib/date";
 
 /*
   The Overview's right rail: two small panels that answer "what sold" and
@@ -34,12 +34,12 @@ export function TopItemsCard({
   return (
     <section className="panel p-5">
       <header className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">Top items</h2>
+        <h2 className="text-base font-semibold">Top items</h2>
         <span className="text-2xs text-muted-foreground">by revenue</span>
       </header>
       {top.length === 0 ? (
         <p className="mt-4 text-xs text-muted-foreground">
-          No item-level sales in this range. Upload the Square per-item CSV to see the mix.
+          No item sales in this selection yet.
         </p>
       ) : (
         <ul className="mt-4 flex flex-col gap-3 text-xs">
@@ -82,11 +82,11 @@ export type DueInvoice = {
   event: { name: string } | null;
 };
 
-export function InvoicesDueCard({ invoices, now }: { invoices: DueInvoice[]; now: Date }) {
+export function InvoicesDueCard({ invoices, today }: { invoices: DueInvoice[]; today: Date }) {
   return (
     <section className="panel p-5">
       <header className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">Invoices due</h2>
+        <h2 className="text-base font-semibold">Open invoices</h2>
         <Link
           href="/purchasing/invoices?status=open"
           className="relative inline-flex items-center text-2xs font-medium text-muted-foreground after:absolute after:-inset-x-3 after:-inset-y-3.5 after:content-[''] hover:text-foreground hover:underline"
@@ -99,7 +99,7 @@ export function InvoicesDueCard({ invoices, now }: { invoices: DueInvoice[]; now
       ) : (
         <ul className="mt-2 flex flex-col text-xs">
           {invoices.map((inv, i) => {
-            const days = Math.max(0, Math.round((now.getTime() - inv.invoiceDate.getTime()) / 86_400_000));
+            const days = Math.max(0, Math.round((today.getTime() - inv.invoiceDate.getTime()) / 86_400_000));
             return (
               <li
                 key={inv.id}
@@ -152,13 +152,13 @@ export type UpcomingEvent = {
   Styled as a rail panel rather than the old bento card so it sits with its
   neighbours. The soonest event gets the espresso chip.
 */
-export function UpcomingEventsCard({ events }: { events: UpcomingEvent[] }) {
+export function UpcomingEventsCard({ events, today }: { events: UpcomingEvent[]; today: Date }) {
   return (
     <section className="panel p-5">
       <header className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">Upcoming events</h2>
+        <h2 className="text-base font-semibold">Upcoming events</h2>
         <Link
-          href="/settings"
+          href="/settings/events"
           className="relative inline-flex items-center text-2xs font-medium text-muted-foreground after:absolute after:-inset-x-3 after:-inset-y-3.5 after:content-[''] hover:text-foreground hover:underline"
         >
           Manage
@@ -185,7 +185,8 @@ export function UpcomingEventsCard({ events }: { events: UpcomingEvent[] }) {
                   {e.name}
                 </span>
               </div>
-              <div className={"mt-1 text-2xs text-muted-foreground"}>
+              <div className="mt-1 text-2xs text-muted-foreground">
+                {e.startDate <= today && <span className="font-semibold text-success">On now · </span>}
                 {fmtDate(e.startDate, "MMM d")}
                 {e.endDate.getTime() !== e.startDate.getTime() && <> – {fmtDate(e.endDate, "MMM d")}</>}
                 {e.feeCents > 0 && <> · fee {formatMoney(e.feeCents)}</>}

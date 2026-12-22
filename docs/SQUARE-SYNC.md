@@ -152,3 +152,15 @@ under **Account & Settings → Apps**.
   the whole sync against a fake Square, covering hand-entered days, CSV days,
   events, categories, the cash close, paging, chunked history, a revoked
   grant, and two runs at once.
+
+## The sales log
+
+Every order line is kept in `SaleLine` with `soldAt` (the order's `closed_at` in
+Square) and `recordedAt` (when it was first recorded in the app). See it at
+Sales → Times, or download "Sales log with times".
+
+Days that were in the app before the log existed are filled in backwards by each
+"Sync now", in the time left after the normal sync. `SquareConnection.saleLogFromDay`
+holds how far back it has reached. That pass writes log rows only, never totals,
+and skips days the app no longer has. Their `recordedAt` is when the day was
+imported.

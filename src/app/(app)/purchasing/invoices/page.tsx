@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 import { EventMark } from "@/components/event-mark";
 import { AttachmentViewer, AttachmentMark } from "@/components/attachment-viewer";
@@ -22,7 +23,7 @@ import { ExportInvoicesButton } from "./_components/export-invoices-button";
 import { StatTile, StatTileRow } from "@/components/stat-tile";
 import { formatMoney } from "@/lib/money";
 import { isBelowSubtotal } from "@/modules/invoices/checks";
-import { fmtDate, safeDateParam } from "@/lib/date";
+import { fmtBusinessDate as fmtDate, safeDateParam } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
@@ -64,10 +65,13 @@ export default async function InvoicesPage({
   };
 
 
-  const [allInvoices, suppliers, events] = await Promise.all([
+  const [allInvoices, suppliers, events, untaggedCount] = await Promise.all([
     listInvoices(scope.locationId, filters),
     listSuppliersForInvoice(scope.businessId),
     listAllEvents(scope.businessId),
+    // Counted on its own: with an event picked in the header the list holds only
+    // that event's bills, so counting there always said none were untagged.
+    prisma.invoice.count({ where: { locationId: scope.locationId, eventId: null, appliesToAllEvents: false } }),
   ]);
   const invoices = onlyUntagged ? allInvoices.filter((i) => !i.event && !i.appliesToAllEvents) : allInvoices;
 
@@ -100,7 +104,6 @@ export default async function InvoicesPage({
   const totalSpend = sorted.reduce((a, i) => a + counted(i), 0);
   const openInvoices = sorted.filter((i) => !i.closedAt);
   const openTotal = openInvoices.reduce((a, i) => a + counted(i), 0);
-  const untaggedCount = allInvoices.filter((i) => !i.event && !i.appliesToAllEvents).length;
   /*
     Bills that came to less than the goods on them. Almost always a rebate in
     the wrong box, and until now completely invisible: the total is computed,
@@ -184,7 +187,7 @@ export default async function InvoicesPage({
 
         <StatTileRow className="hidden lg:grid">
           <StatTile
-            label="Total · all invoices"
+            label={activeFilterCount > 0 || eventIdFilter ? "Total shown" : "Total, all invoices"}
             value={formatMoney(totalSpend)}
             meta={`${sorted.length} invoice${sorted.length === 1 ? "" : "s"}`}
           />
@@ -194,14 +197,13 @@ export default async function InvoicesPage({
             meta={`${openInvoices.length} invoice${openInvoices.length === 1 ? "" : "s"}`}
           />
           <StatTile
-            variant="dark"
             label="Oldest open"
-            value={oldestOpen ? fmtDate(oldestOpen.invoiceDate) : "—"}
+            value={oldestOpen ? fmtDate(oldestOpen.invoiceDate, oldestOpen.invoiceDate.getUTCFullYear() === new Date().getUTCFullYear() ? "MMM d" : "MMM d, yyyy") : "—"}
             meta={oldestOpen ? oldestOpen.supplier.name : "nothing open"}
           />
           <StatTile
             variant="amber"
-            label="Untagged to an event"
+            label="No event"
             value={untaggedCount}
             action={
               untaggedCount > 0 ? (
@@ -267,7 +269,7 @@ export default async function InvoicesPage({
           </div>
         )}
 
-        <TableOnDesktop className="bento">
+        <TableOnDesktop className="bento overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
@@ -275,12 +277,12 @@ export default async function InvoicesPage({
                 <TableHead>Event</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead aria-sort={ariaSort("invoiceDate")}><Link href={buildSortHref("invoiceDate")} className="hover:text-foreground">Date<SortIcon k="invoiceDate" /></Link></TableHead>
-                <TableHead>Received</TableHead>
+                <TableHead className="max-2xl:hidden">Received</TableHead>
                 <TableHead className="text-right">Items</TableHead>
                 <TableHead className="text-right">Subtotal</TableHead>
                 <TableHead className="text-right" aria-sort={ariaSort("total")}><Link href={buildSortHref("total")} className="hover:text-foreground">Total<SortIcon k="total" /></Link></TableHead>
                 <TableHead aria-sort={ariaSort("status")}><Link href={buildSortHref("status")} className="hover:text-foreground">Status<SortIcon k="status" /></Link></TableHead>
-                <TableHead>Created by</TableHead>
+                <TableHead className="max-2xl:hidden">Created by</TableHead>
                 <TableHead className="text-center">Photo</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
@@ -288,7 +290,7 @@ export default async function InvoicesPage({
             <TableBody>
               {sorted.map((i) => (
                 <TableRow key={i.id}>
-                  <TableCell className="font-medium">
+                  <TableCell className="min-w-[132px] font-medium">
                     <Link href={`/purchasing/invoices/${i.id}`} className="hover:underline">
                       {i.supplier.name}
                     </Link>
@@ -302,19 +304,19 @@ export default async function InvoicesPage({
                     {i.appliesToAllEvents ? (
                       <Badge variant="brand">All events</Badge>
                     ) : i.event ? (
-                      <span className="inline-flex items-center gap-2 text-xs">
+                      <span className="flex max-w-[180px] items-center gap-2 text-xs" title={i.event.name}>
                         <EventMark name={i.event.name} size="xs" />
-                        {i.event.name}
+                        <span className="truncate">{i.event.name}</span>
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
                     )}
                   </TableCell>
                   <TableCell>
-                    {i.category ? <Badge variant="muted">{i.category}</Badge> : <span className="text-xs text-muted-foreground">—</span>}
+                    {i.category ? <span className="block max-w-[140px] truncate text-xs text-muted-foreground" title={i.category}>{i.category}</span> : <span className="text-xs text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{fmtDate(i.invoiceDate)}</TableCell>
-                  <TableCell className="text-muted-foreground">{fmtDate(i.dateReceived)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDate(i.invoiceDate)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground max-2xl:hidden">{fmtDate(i.dateReceived)}</TableCell>
                   <TableCell className="text-right num">{i._count.items}</TableCell>
                   <TableCell className="text-right num">{formatMoney(i.subtotalCents)}</TableCell>
                   <TableCell className="text-right num font-medium">
@@ -338,7 +340,7 @@ export default async function InvoicesPage({
                       <Badge variant="muted">Open</Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-xs">{i.createdBy.name}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground max-2xl:hidden">{i.createdBy.name}</TableCell>
                   <TableCell className="text-center">
                     {i.hasImage ? (
                       <AttachmentViewer
@@ -348,10 +350,10 @@ export default async function InvoicesPage({
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-brand hover:bg-brand/10 transition-colors"
                       >
                         <AttachmentMark className="h-[18px] w-[18px]" />
-                        {i.fileCount > 1 && <span className="num ml-1 text-[10px] font-semibold">{i.fileCount}</span>}
+                        {i.fileCount > 1 && <span className="num ml-1 text-[11px] font-semibold">{i.fileCount}</span>}
                       </AttachmentViewer>
                     ) : (
-                      <span className="text-2xs text-muted-foreground/50">—</span>
+                      <span className="text-2xs text-muted-foreground">—</span>
                     )}
                   </TableCell>
                   <TableCell>
@@ -421,7 +423,7 @@ export default async function InvoicesPage({
                 <span className="relative">
                   <AttachmentMark className="h-5 w-5" />
                   {i.fileCount > 1 && (
-                    <span className="num absolute -right-2 -top-1.5 rounded-full bg-card px-1 text-[10px] font-semibold leading-tight text-foreground ring-1 ring-border-soft">{i.fileCount}</span>
+                    <span className="num absolute -right-2 -top-1.5 rounded-full bg-card px-1 text-[11px] font-semibold leading-tight text-foreground ring-1 ring-border-soft">{i.fileCount}</span>
                   )}
                 </span>
               </AttachmentViewer>

@@ -2,7 +2,7 @@ import { ShieldCheck, Store } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { businessDayFromIso, fmtBusinessDate, fmtDate, todayIsoIn } from "@/lib/date";
+import { businessDayFromIso, fmtBusinessDate, todayIsoIn, dayKeyInZone } from "@/lib/date";
 import { missingSquareConfig } from "@/modules/square/service";
 import type { SyncResult } from "@/modules/square/sync";
 import { RunHistory } from "@/components/run-history";
@@ -26,16 +26,17 @@ const FLASH: Record<string, { ok: boolean; text: string }> = {
   "not-configured": { ok: false, text: "The keys this needs aren't set up yet — see below." },
 };
 
-const since = (d: Date | null) => {
+const since = (d: Date | null, tz: string) => {
   if (!d) return "never";
   const mins = Math.round((Date.now() - d.getTime()) / 60_000);
   if (mins < 2) return "just now";
   if (mins < 90) return `${mins} min ago`;
   if (mins < 60 * 36) return `${Math.round(mins / 60)} h ago`;
-  return fmtDate(d, "MMM d");
+  return fmtBusinessDate(dayKeyInZone(d, tz), "MMM d");
 };
 
 export async function SquareSyncCard({ businessId, flash }: { businessId: string; flash?: string }) {
+  const tz = (await prisma.business.findUnique({ where: { id: businessId }, select: { timezone: true } }))?.timezone ?? "UTC";
   const conn = await prisma.squareConnection.findUnique({ where: { businessId } });
   const missing = missingSquareConfig();
   const note = flash ? FLASH[flash] : undefined;
@@ -136,7 +137,7 @@ export async function SquareSyncCard({ businessId, flash }: { businessId: string
                   {locations.length === 1 ? "Location" : "Locations"}: {locations.map((l) => l.name).join(", ")}
                 </p>
                 <p className="text-muted-foreground">
-                  Last sync {since(conn.lastSyncAt)}
+                  Last sync {since(conn.lastSyncAt, tz)}
                   {last && !last.error && last.ran && !last.note && (
                     <> — {last.ordersRead} orders, {last.daysWritten} days updated{last.partial ? ", more history still coming" : ""}.</>
                   )}
@@ -169,6 +170,7 @@ export async function SquareSyncCard({ businessId, flash }: { businessId: string
             )}
 
             <RunHistory
+              timeZone={tz}
               title="Sync history"
               empty="No syncs yet. Press Sync now."
               runs={runs.map((r) => ({

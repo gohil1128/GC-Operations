@@ -2,10 +2,10 @@ import { EventMark } from "@/components/event-mark";
 import Link from "next/link";
 import { SwipePager } from "@/components/swipe-pager";
 import { cn } from "@/lib/utils";
-import { fmtDate } from "@/lib/date";
+import { fmtBusinessDate as fmtDate } from "@/lib/date";
 import { formatMoney, formatPercent } from "@/lib/money";
 import type { PnlColumn } from "@/modules/reports/queries";
-import { STATUS_LABELS, type EventStatus } from "@/modules/events/status";
+import { hasTraded, STATUS_LABELS, type EventStatus } from "@/modules/events/status";
 
 /*
   Events as the handoff's orders board (screen 1h).
@@ -95,7 +95,7 @@ export function OrderBoard({ events }: { events: BoardEvent[] }) {
 function Ticket({ event }: { event: BoardEvent }) {
   const { status, column } = event;
   const profit = column?.profitCents ?? 0;
-  const traded = (column?.txns ?? 0) > 0;
+  const traded = hasTraded(column);
 
   const tone =
     status === "loss" ? "text-board-red" : status === "profit" ? "text-board-green" : status === "stocked" ? "text-board-amber" : "text-board-dim";
@@ -112,8 +112,8 @@ function Ticket({ event }: { event: BoardEvent }) {
         <span className="mt-1 block truncate text-xs text-board-dim">
           {fmtDate(event.startDate, "MMM d")}
           {event.endDate.getTime() !== event.startDate.getTime() && <> – {fmtDate(event.endDate, "MMM d")}</>}
-          {!traded && event.ownSpendCents > 0 && <> · {formatMoney(event.ownSpendCents)} spent</>}
-          {event.feeCents > 0 && <> · fee {formatMoney(event.feeCents)}</>}
+          {!traded && event.ownSpendCents > event.feeCents && <> · {formatMoney(event.ownSpendCents)} spent</>}
+          {event.feeCents > 0 && <> · {!traded && event.ownSpendCents > event.feeCents ? "incl. fee" : "fee"} {formatMoney(event.feeCents)}</>}
         </span>
       </span>
       <span className="shrink-0 text-right">

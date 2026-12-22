@@ -52,7 +52,9 @@ export async function getVarianceReport(locationId: string) {
       actual: l.qtyCounted,
       variance: l.varianceQty,
       varianceCostCents: l.varianceCostCents,
-      pct: l.theoreticalQty === 0 ? 0 : (l.varianceQty / l.theoreticalQty) * 100,
+      // No percentage of nothing: when none was expected and some was found (or
+      // more had been used than was ever there), the change has no base.
+      pct: l.varianceQty === 0 ? 0 : l.theoreticalQty > 0 ? (l.varianceQty / l.theoreticalQty) * 100 : null,
     }))
     .sort((a, b) => Math.abs(b.varianceCostCents) - Math.abs(a.varianceCostCents));
   // Net, signed: +$40 over on milk and −$40 short on sugar is $0, not an $80 loss.

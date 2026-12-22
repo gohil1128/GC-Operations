@@ -1,8 +1,9 @@
 import type { Prisma, PrismaClient, SquareConnection } from "@prisma/client";
-import { businessDayFromIso, dayKeyInZone } from "@/lib/date";
+import { businessDayFromIso, dayKeyInZone, isoFromBusinessDay } from "@/lib/date";
 import { APP_CURRENCY } from "@/lib/money";
 import { applySquareToClose } from "@/modules/cash/square-close";
-import { addDaysIso, aggregateOrders, startOfDayInZone, type DayTotals } from "./aggregate";
+import { addDaysIso, aggregateOrders, refundedElsewhere, startOfDayInZone, tenderTypes, type DayTotals } from "./aggregate";
+import { itemCategories } from "@/modules/items/item-category";
 import { knownPremixNames } from "./premix";
 import { SquareAuthError, type SquareClient, type SquareOrder } from "./client";
 
@@ -32,6 +33,14 @@ import { SquareAuthError, type SquareClient, type SquareOrder } from "./client";
     week-long chunks, saving its place after each, and stops starting new
     chunks when its time budget runs out, so a year of history fills in over a
     few runs instead of timing out on the first.
+
+  THE SALES LOG
+    Every order line is also kept as it was rung up (SaleLine), with the moment
+    Square recorded it and the moment it was first recorded here. Days that
+    were in the app before the log existed are filled in backwards, in whatever
+    time a run has left: that pass writes log rows and nothing else, so it can
+    never move a total. Hand-entered days get their log too; their figures stay
+    as typed.
 */
 
 export const OVERLAP_DAYS = 3;
@@ -60,11 +69,15 @@ export type SyncResult = {
   foreignCurrency: number;
   partial: boolean;
   syncedThroughDay?: string;
+  /** Older days whose sale times were filled in on this run. */
+  logDaysAdded: number;
+  /** True while older days are still waiting for their sale times. */
+  logPending: boolean;
   error?: string;
 };
 
 const empty = (over: Partial<SyncResult> = {}): SyncResult => ({
-  ran: false, ordersRead: 0, daysWritten: 0, manualDaysKept: [], foreignCurrency: 0, partial: false, ...over,
+  ran: false, ordersRead: 0, daysWritten: 0, manualDaysKept: [], foreignCurrency: 0, partial: false, logDaysAdded: 0, logPending: false, ...over,
 });
 
 export async function syncConnection(
@@ -72,8 +85,9 @@ export async function syncConnection(
   trigger: "cron" | "manual",
   deps: SyncDeps,
   /** `onlyDay` re-reads that one business day (YYYY-MM-DD) and nothing else; where the regular sync has got to is left alone. */
-  opts: { onlyDay?: string } = {},
+  opts: { onlyDay?: string; /** Hand-entered days (YYYY-MM-DD) the owner has said Square may replace. */ replaceDays?: string[] } = {},
 ): Promise<SyncResult> {
+  const replace = new Set(opts.replaceDays ?? []);
   const now = deps.now ?? (() => new Date());
   const startedAt = now();
   const { db } = deps;
@@ -106,6 +120,11 @@ export async function syncConnection(
       select: { id: true, startDate: true, endDate: true },
     });
     const categoryCache = new Map<string, string>();
+    const ownCategories = await itemCategories(conn.locationId, db);
+    // When earlier syncs ran, to date the sales they brought in.
+    const runs = (await db.squareSyncRun.findMany({
+      where: { connectionId: conn.id, error: null }, orderBy: { startedAt: "asc" }, select: { startedAt: true, finishedAt: true },
+    }));
     const premixNames = knownPremixNames(
       (await db.salesItem.findMany({
         where: { locationId: conn.locationId, itemName: { startsWith: "Premix · " } },
@@ -122,14 +141,12 @@ export async function syncConnection(
     const last = single ?? today;
     let from = single ?? addDaysIso(conn.syncedThroughDay, -OVERLAP_DAYS);
     let through = conn.syncedThroughDay;
+    const firstDay = from;
 
-    while (from <= last) {
-      if (now().getTime() - startedAt.getTime() > RUN_BUDGET_MS) { result.partial = true; break; }
-
-      const toExclusive = addDaysIso(from, CHUNK_DAYS) > addDaysIso(last, 1) ? addDaysIso(last, 1) : addDaysIso(from, CHUNK_DAYS);
-      const startAt = startOfDayInZone(from, tz);
+    /** Every completed order for the business days [fromDay, toExclusive). */
+    const readOrders = async (fromDay: string, toExclusive: string): Promise<SquareOrder[]> => {
+      const startAt = startOfDayInZone(fromDay, tz);
       const endAt = new Date(Math.min(startOfDayInZone(toExclusive, tz).getTime(), startedAt.getTime()));
-
       const orders: SquareOrder[] = [];
       let cursor: string | undefined;
       do {
@@ -138,8 +155,19 @@ export async function syncConnection(
         cursor = page.cursor;
       } while (cursor);
       result.ordersRead += orders.length;
+      return orders;
+    };
 
-      const { days, foreignCurrency } = aggregateOrders(orders, tz, APP_CURRENCY, premixNames);
+    while (from <= last) {
+      if (now().getTime() - startedAt.getTime() > RUN_BUDGET_MS) { result.partial = true; break; }
+
+      const toExclusive = addDaysIso(from, CHUNK_DAYS) > addDaysIso(last, 1) ? addDaysIso(last, 1) : addDaysIso(from, CHUNK_DAYS);
+      const orders = await readOrders(from, toExclusive);
+
+      const earlier = refundedElsewhere(orders);
+      const { days, foreignCurrency } = aggregateOrders(
+        orders, tz, APP_CURRENCY, premixNames, earlier.length ? tenderTypes(await client.ordersById(earlier)) : undefined,
+      );
       result.foreignCurrency += foreignCurrency;
 
       // Categories are a nicety: a catalog that cannot be read never stops sales landing.
@@ -154,7 +182,7 @@ export async function syncConnection(
 
       for (const d of [...days.values()].sort((a, b) => a.day.localeCompare(b.day))) {
         if (d.day < from || d.day >= toExclusive) continue; // an order just over a boundary belongs to the neighbouring chunk
-        const outcome = await db.$transaction((tx) => writeDay(tx, conn, d, events, categoryCache));
+        const outcome = await db.$transaction((tx) => writeDay(tx, conn, d, events, categoryCache, ownCategories, replace.has(d.day), runs));
         if (outcome === "manual") result.manualDaysKept.push(d.day);
         else result.daysWritten++;
       }
@@ -168,6 +196,39 @@ export async function syncConnection(
       from = toExclusive;
     }
     result.syncedThroughDay = through;
+
+    // Then the older days, newest first, for as long as this run has time.
+    if (!single && !result.partial) {
+      const oldest = await db.dailySales.findFirst({
+        where: { locationId: conn.locationId }, orderBy: { businessDate: "asc" }, select: { businessDate: true },
+      });
+      const floor = oldest ? isoFromBusinessDay(oldest.businessDate) : firstDay;
+      let logFrom = conn.saleLogFromDay && conn.saleLogFromDay < firstDay ? conn.saleLogFromDay : firstDay;
+      while (logFrom > floor && now().getTime() - startedAt.getTime() <= RUN_BUDGET_MS) {
+        const back = addDaysIso(logFrom, -CHUNK_DAYS);
+        const chunkFrom = back < floor ? floor : back;
+        // Only days the app has: one that was deleted here stays deleted.
+        const known = new Map((await db.dailySales.findMany({
+          where: { locationId: conn.locationId, businessDate: { gte: businessDayFromIso(chunkFrom), lt: businessDayFromIso(logFrom) } },
+          select: { businessDate: true, createdAt: true, source: true },
+        })).map((r) => [isoFromBusinessDay(r.businessDate), r]));
+        if (known.size > 0) {
+          const { days } = aggregateOrders(await readOrders(chunkFrom, logFrom), tz, APP_CURRENCY, premixNames);
+          for (const d of days.values()) {
+            const row = known.get(d.day);
+            if (!row) continue;
+            await db.$transaction((tx) => writeLines(tx, conn.locationId, d, row.source === "MANUAL" ? undefined : { ...row, runs }));
+            result.logDaysAdded++;
+          }
+        }
+        logFrom = chunkFrom;
+        await db.squareConnection.update({ where: { id: conn.id }, data: { saleLogFromDay: logFrom } });
+      }
+      if (!conn.saleLogFromDay && logFrom === firstDay) {
+        await db.squareConnection.update({ where: { id: conn.id }, data: { saleLogFromDay: firstDay } });
+      }
+      result.logPending = logFrom > floor;
+    }
     return result;
   } catch (e) {
     if (e instanceof SquareAuthError) {
@@ -204,6 +265,39 @@ export async function syncConnection(
   }
 }
 
+type Run = { startedAt: Date; finishedAt: Date };
+
+/**
+ * Rebuild one day of the sales log. A sale already logged keeps the moment it
+ * was first recorded. `importedDay` is a day that was in the app before the
+ * log: its sales were recorded when that day was, not now — or, for one made
+ * after the day first came in, by the first sync that ran after the sale.
+ */
+async function writeLines(
+  tx: Prisma.TransactionClient,
+  locationId: string,
+  d: DayTotals,
+  importedDay?: { createdAt: Date; runs: Run[] },
+) {
+  const businessDate = businessDayFromIso(d.day);
+  // By order as well as by day, in case Square moved an order to this day.
+  const where = { locationId, OR: [{ businessDate }, { orderId: { in: [...new Set(d.lines.map((l) => l.orderId))] } }] };
+  const recorded = new Map(
+    (await tx.saleLine.findMany({ where, select: { orderId: true, lineKey: true, recordedAt: true } })).map((l) => [`${l.orderId}/${l.lineKey}`, l.recordedAt]),
+  );
+  const importedAt = (soldAt: Date) =>
+    // Once a day has a log, a sale that turns up later was recorded now.
+    !importedDay || recorded.size > 0 ? undefined : importedDay.createdAt >= soldAt ? importedDay.createdAt : importedDay.runs.find((r) => r.startedAt >= soldAt)?.finishedAt;
+  await tx.saleLine.deleteMany({ where });
+  await tx.saleLine.createMany({
+    data: d.lines.map((l) => ({
+      locationId, businessDate, soldAt: l.soldAt, orderId: l.orderId, lineKey: l.lineKey, itemName: l.itemName,
+      qty: l.qty, netSalesCents: l.netCents, taxCents: l.taxCents,
+      recordedAt: recorded.get(`${l.orderId}/${l.lineKey}`) ?? importedAt(l.soldAt),
+    })),
+  });
+}
+
 /** Rebuild one business day from Square's totals. */
 async function writeDay(
   tx: Prisma.TransactionClient,
@@ -211,11 +305,18 @@ async function writeDay(
   d: DayTotals,
   events: { id: string; startDate: Date; endDate: Date }[],
   categories: Map<string, string>,
+  /** What each item is already filed under here, by hand or by an earlier sync. */
+  ownCategories: Map<string, string>,
+  replaceTyped: boolean,
+  runs: Run[],
 ): Promise<"written" | "manual"> {
   const locationId = conn.locationId;
   const businessDate = businessDayFromIso(d.day);
+  // The day may have been imported from a CSV before the log existed.
   const existing = await tx.dailySales.findUnique({ where: { locationId_businessDate: { locationId, businessDate } } });
-  if (existing?.source === "MANUAL") return "manual";
+  // (A hand-typed day never had these sales in it, so they are recorded now.)
+  await writeLines(tx, locationId, d, existing && existing.source !== "MANUAL" ? { ...existing, runs } : undefined);
+  if (existing?.source === "MANUAL" && !replaceTyped) return "manual";
 
   const covering = events.filter((e) => e.startDate <= businessDate && businessDate <= e.endDate);
   // A tag already on the day wins; then the event the cash close for that day was tagged
@@ -251,7 +352,7 @@ async function writeDay(
     // category somebody chose by hand still wins (prior, below).
     const squareCategory = i.category ?? [...i.variationIds].map((v) => categories.get(v)).find(Boolean) ?? null;
     const data = {
-      category: prior?.category ?? squareCategory,
+      category: prior?.category ?? ownCategories.get(i.name) ?? squareCategory,
       qty: i.qty,
       netSalesCents: i.netCents,
       taxCents: i.taxCents,

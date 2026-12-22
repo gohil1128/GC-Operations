@@ -52,13 +52,14 @@ export function assistantConfigured(): boolean {
     : Boolean(process.env.ASSISTANT_BASE_URL && process.env.ASSISTANT_API_KEY && process.env.ASSISTANT_MODEL);
 }
 
-export async function runTurn(system: string, tools: Tool[], messages: Msg[], onText: OnText = () => {}): Promise<Turn> {
-  return assistantProvider() === "anthropic" ? anthropicTurn(system, tools, messages, onText) : openaiTurn(system, tools, messages, onText);
+/** `answerNow` forbids further tool calls, so the model has to reply with what it already has. */
+export async function runTurn(system: string, tools: Tool[], messages: Msg[], onText: OnText = () => {}, opts: { answerNow?: boolean } = {}): Promise<Turn> {
+  return assistantProvider() === "anthropic" ? anthropicTurn(system, tools, messages, onText, opts) : openaiTurn(system, tools, messages, onText, opts);
 }
 
 /* ── Claude ── */
 
-async function anthropicTurn(system: string, tools: Tool[], messages: Msg[], onText: OnText): Promise<Turn> {
+async function anthropicTurn(system: string, tools: Tool[], messages: Msg[], onText: OnText, opts: { answerNow?: boolean }): Promise<Turn> {
   const client = new Anthropic({ timeout: 50_000, maxRetries: 1 });
   const model = claudeModel();
   const stream = client.beta.messages.stream({
@@ -73,6 +74,7 @@ async function anthropicTurn(system: string, tools: Tool[], messages: Msg[], onT
     output_config: { effort: "low" },
     system,
     tools,
+    ...(opts.answerNow ? { tool_choice: { type: "none" as const } } : {}),
     messages,
   });
   stream.on("text", (delta) => onText(delta));
@@ -137,14 +139,14 @@ export function toOpenAIMessages(system: string, messages: Msg[]): OAIMessage[] 
   return out;
 }
 
-async function openaiTurn(system: string, tools: Tool[], messages: Msg[], onText: OnText): Promise<Turn> {
+async function openaiTurn(system: string, tools: Tool[], messages: Msg[], onText: OnText, opts: { answerNow?: boolean }): Promise<Turn> {
   const base = String(process.env.ASSISTANT_BASE_URL).replace(/\/+$/, "");
   const model = String(process.env.ASSISTANT_MODEL);
   const payload = JSON.stringify({
     model,
     messages: toOpenAIMessages(system, messages),
     tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })),
-    tool_choice: "auto",
+    tool_choice: opts.answerNow ? "none" : "auto",
     max_tokens: 2048,
   });
   let res: Response;

@@ -95,23 +95,23 @@ export function EditIngredientButton({
             </div>
             <div className="grid gap-2">
               <Label htmlFor={`ei-cost-${ingredient.id}`}>Last cost ($/unit)</Label>
-              <Input id={`ei-cost-${ingredient.id}`} name="lastCostDollars" type="number" step="0.01" min="0" required defaultValue={ingredient.lastCostDollars.toFixed(2)} />
+              <Input id={`ei-cost-${ingredient.id}`} name="lastCostDollars" type="number" step="any" min="0" required defaultValue={Number(ingredient.lastCostDollars.toFixed(6))} />
             </div>
           </div>
 
           <div className="grid gap-2 rounded-lg border bg-muted/30 p-3">
-            <Label htmlFor={`ei-onhand-${ingredient.id}`}>Volume on hand</Label>
+            <Label htmlFor={`ei-onhand-${ingredient.id}`}>On hand</Label>
             <Input
               id={`ei-onhand-${ingredient.id}`}
               name="onHand"
               type="number"
-              step="0.001"
-              min="0"
-              defaultValue={ingredient.onHand}
+              step="any"
+              min={Math.min(0, ingredient.onHand)}
+              defaultValue={Number(ingredient.onHand.toFixed(3))}
             />
             <span className="text-2xs text-muted-foreground">
-              How much you actually have right now, in the stock unit above. Changing this records
-              an adjustment in the movement history.
+              How much you have right now, in the stock unit above. Changing the unit converts this and
+              the cost for you (kg to g, L to ml).
             </span>
           </div>
 

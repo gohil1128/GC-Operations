@@ -27,7 +27,7 @@ export async function getRecipe(businessId: string, id: string) {
 export async function listIngredientsForPicker(businessId: string) {
   return prisma.ingredient.findMany({
     where: { businessId },
-    select: { id: true, name: true, unit: true, avgCostCents: true },
+    select: { id: true, name: true, unit: true, avgCostCents: true, conversions: { select: { fromUnit: true, toUnit: true, factor: true } } },
     orderBy: { name: "asc" },
   });
 }

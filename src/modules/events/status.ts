@@ -12,10 +12,14 @@ import type { PnlColumn } from "@/modules/reports/queries";
 export const EVENT_STATUSES = ["upcoming", "stocked", "profit", "loss", "none"] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 
+/** Whether an event has taken money. */
+export const hasTraded = (c: PnlColumn | null): boolean => !!c && (c.txns > 0 || c.netSalesCents !== 0);
+
 export function eventStatus(
   column: PnlColumn | null,
   event: { startDate: Date; endDate: Date },
-  now: Date,
+  /** Today as a business date: an event is upcoming through the whole of its last day. */
+  today: Date,
   /*
     Spend tagged to this event alone — NOT the P&L column's cost lines, which
     include each event's 1/N share of invoices flagged "applies to all
@@ -24,16 +28,17 @@ export function eventStatus(
   */
   ownSpendCents: number,
 ): EventStatus {
-  const txns = column?.txns ?? 0;
   const profit = column?.profitCents ?? 0;
 
   // Nothing sold yet. If money has gone out on it anyway, that is stock-up
   // spend — true whether or not the date has passed, since an event can be
   // bought for weeks ahead. Checked before the date so a stocked-up future
   // event reads as stocked rather than merely upcoming.
-  if (txns === 0) {
+  // Sales decide it, not the transaction count: a day typed in or imported
+  // from an item file has money and no count, and read as never traded.
+  if (!hasTraded(column)) {
     if (ownSpendCents > 0) return "stocked";
-    return event.endDate >= now ? "upcoming" : "none";
+    return event.endDate >= today ? "upcoming" : "none";
   }
 
   if (profit > 0) return "profit";

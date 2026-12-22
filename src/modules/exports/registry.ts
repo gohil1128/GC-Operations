@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/prisma";
 import type { Scope } from "@/lib/scope";
 import type { SectionKey } from "@/modules/section-lock/sections";
 import { fromCents } from "@/lib/money";
@@ -6,7 +7,7 @@ import { getLaborReport } from "@/modules/labor/queries";
 import { getVarianceReport, listIngredients } from "@/modules/inventory/queries";
 import { listCashCloses, listPayouts } from "@/modules/cash/queries";
 import { listInvoicesForExport, type InvoiceFilters } from "@/modules/invoices/queries";
-import { listCapitalAssets, depreciationForPeriod } from "@/modules/capital/queries";
+import { listCapitalAssets, depreciationForPeriod, monthlyDepreciationCents, netBookValueCents } from "@/modules/capital/queries";
 import { listExpenses, EXPENSE_CATEGORIES } from "@/modules/expenses/queries";
 import { listVendors } from "@/modules/vendors/queries";
 import { getEventDetail } from "@/modules/events/detail";
@@ -20,6 +21,10 @@ import {
   listEmployeesForExport,
   listEventsForExport,
 } from "./queries";
+import { itemCategories } from "@/modules/items/item-category";
+import { normalizeCategory } from "@/modules/items/categories";
+import { saleLogRows } from "@/modules/sales/log";
+import { businessDayFromIso, stampInZone, todayIsoIn } from "@/lib/date";
 
 export type ExportGroup = "Sales" | "Purchasing" | "Money" | "Inventory" | "Labor" | "Reference";
 
@@ -49,6 +54,11 @@ export type ExportDef = {
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
 const money = (cents: number) => fromCents(cents).toFixed(2);
+// A gram costs a fraction of a cent: up to four more places, only when there are any.
+const unitMoney = (cents: number) => (Number.isInteger(cents) ? money(cents) : String(Number(fromCents(cents).toFixed(6))));
+
+const businessTimezone = async (businessId: string) =>
+  (await prisma.business.findUnique({ where: { id: businessId }, select: { timezone: true } }))?.timezone ?? "UTC";
 
 const EXPENSE_LABEL = new Map(EXPENSE_CATEGORIES.map((c) => [c.value, c.label]));
 
@@ -98,9 +108,9 @@ export const EXPORTS: ExportDef[] = [
     description: "Every sales day: net sales, tax, tips, transactions, source.",
     group: "Sales",
     build: async ({ scope }) => {
-      const data = await listDailySalesForExport(scope.locationId);
+      const [data, tz] = await Promise.all([listDailySalesForExport(scope.locationId), businessTimezone(scope.businessId)]);
       return {
-        columns: ["date", "netSales", "tax", "tips", "transactions", "source", "event"],
+        columns: ["date", "netSales", "tax", "tips", "transactions", "source", "event", "recordedAt"],
         rows: data.map((s) => ({
           date: iso(s.businessDate),
           netSales: money(s.netSalesCents),
@@ -109,6 +119,7 @@ export const EXPORTS: ExportDef[] = [
           transactions: s.guestCount,
           source: s.source,
           event: s.event?.name ?? "",
+          recordedAt: stampInZone(s.createdAt, tz),
         })),
       };
     },
@@ -119,21 +130,35 @@ export const EXPORTS: ExportDef[] = [
     description: "Per-item sales lines from the Square item CSV — qty, revenue, tax.",
     group: "Sales",
     build: async ({ scope }) => {
-      const data = await listSalesItemsForExport(scope.locationId);
+      const [data, tz, categories] = await Promise.all([listSalesItemsForExport(scope.locationId), businessTimezone(scope.businessId), itemCategories(scope.locationId)]);
       return {
-        columns: ["date", "item", "category", "qty", "netSales", "tax", "transactions", "event"],
+        columns: ["date", "item", "category", "qty", "netSales", "tax", "transactions", "event", "recordedAt"],
         rows: data.map((i) => ({
           date: iso(i.businessDate),
           item: i.itemName,
-          category: i.category ?? "",
+          category: normalizeCategory(categories.get(i.itemName) ?? null, i.itemName),
           qty: i.qty,
           netSales: money(i.netSalesCents),
           tax: money(i.taxCents),
           transactions: i.txCount,
           event: i.event?.name ?? "",
+          recordedAt: stampInZone(i.createdAt, tz),
         })),
       };
     },
+  },
+  {
+    key: "sales-log",
+    label: "Sales log with times",
+    description: "Every item sold with its date, time and hour, and when it was recorded in the app.",
+    group: "Sales",
+    build: async ({ scope }) => ({
+      columns: ["date", "time", "hour", "item", "category", "qty", "netSales", "tax", "event", "recordedAt", "order"],
+      rows: (await saleLogRows(scope.locationId, await businessTimezone(scope.businessId))).map((l) => ({
+        date: l.day, time: l.time, hour: l.hour, item: l.itemName, category: l.category, qty: l.qty,
+        netSales: money(l.netSalesCents), tax: money(l.taxCents), event: l.event, recordedAt: l.recordedAt, order: l.orderId,
+      })),
+    }),
   },
   {
     key: "weekly",
@@ -149,8 +174,8 @@ export const EXPORTS: ExportDef[] = [
           from: w.from,
           to: w.to,
           netSales: money(w.netSalesCents),
-          foodPct: w.foodPct.toFixed(2),
-          laborPct: w.laborPct.toFixed(2),
+          foodPct: w.foodPct === null ? "" : w.foodPct.toFixed(2),
+          laborPct: w.laborPct === null ? "" : w.laborPct.toFixed(2),
         })),
       };
     },
@@ -253,7 +278,7 @@ export const EXPORTS: ExportDef[] = [
             ingredient: it.ingredient.name,
             qty: it.qty,
             unit: it.unit,
-            unitCost: money(it.unitCostCents),
+            unitCost: unitMoney(it.unitCostCents),
             lineTotal: money(it.lineTotalCents),
             status: i.closedAt ? "Closed" : "Open",
           })),
@@ -293,7 +318,7 @@ export const EXPORTS: ExportDef[] = [
             qtyOrdered: it.qtyOrdered,
             qtyReceived: it.qtyReceived,
             unit: it.unit,
-            unitCost: money(it.unitCostCents),
+            unitCost: unitMoney(it.unitCostCents),
             lineTotal: money(it.lineTotalCents),
           }));
         }),
@@ -322,9 +347,7 @@ export const EXPORTS: ExportDef[] = [
     group: "Money",
     build: async ({ scope }) => {
       const assets = await listCapitalAssets(scope.locationId);
-      const today = new Date();
-      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-      const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59);
+      const today = businessDayFromIso(todayIsoIn(await businessTimezone(scope.businessId)));
       return {
         columns: [
           "name", "category", "vendor", "event", "purchaseDate", "purchasePrice",
@@ -332,9 +355,9 @@ export const EXPORTS: ExportDef[] = [
           "depreciationToDate", "netBookValue", "status", "notes",
         ],
         rows: assets.map((a) => {
-          const monthlyDep = depreciationForPeriod(a, monthStart, monthEnd);
+          const monthlyDep = monthlyDepreciationCents(a, today);
           const cumDep = depreciationForPeriod(a, a.purchaseDate, today);
-          const nbv = Math.max(a.salvageValueCents, a.purchasePriceCents - cumDep);
+          const nbv = netBookValueCents(a, today);
           return {
             name: a.name,
             category: a.category ?? "",
@@ -345,8 +368,8 @@ export const EXPORTS: ExportDef[] = [
             usefulLifeMonths: a.usefulLifeMonths ?? "",
             salvageValue: money(a.salvageValueCents),
             monthlyDepreciation: money(monthlyDep),
-            depreciationToDate: money(cumDep),
-            netBookValue: money(nbv),
+            depreciationToDate: nbv === null ? "" : money(cumDep),
+            netBookValue: nbv === null ? "" : money(nbv),
             status: a.status,
             notes: a.notes ?? "",
           };
@@ -382,13 +405,16 @@ export const EXPORTS: ExportDef[] = [
     description: "Daily drawer counts: opening, closing, deposit, expected, over/short.",
     group: "Money",
     build: async ({ scope }) => {
-      const data = await listCashCloses(scope.locationId, 365);
+      const data = await listCashCloses(scope.locationId, null);
       return {
-        columns: ["date", "opening", "closing", "deposit", "paidIn", "paidOut", "expected", "overShort", "closedBy"],
+        columns: ["date", "event", "opening", "cash", "card", "closing", "deposit", "paidIn", "paidOut", "expected", "overShort", "closedBy"],
         rows: data.map((c) => ({
           date: iso(c.businessDate),
+          event: c.event?.name ?? "",
           opening: money(c.openingCents),
-          closing: money(c.closingCents),
+          cash: money(c.cashCents),
+          card: money(c.creditCents),
+          closing: money(c.cashCents + c.creditCents),
           deposit: money(c.depositCents),
           paidIn: money(c.paidInCents),
           paidOut: money(c.paidOutCents),
@@ -405,7 +431,7 @@ export const EXPORTS: ExportDef[] = [
     description: "Cash taken out of the drawer — what for, who took it, and the receipt.",
     group: "Money",
     build: async ({ scope }) => {
-      const data = await listPayouts(scope.locationId, 365);
+      const data = await listPayouts(scope.locationId, null);
       return {
         columns: ["date", "amount", "type", "reason", "paidTo", "reference"],
         rows: data.map((p) => ({
@@ -465,8 +491,8 @@ export const EXPORTS: ExportDef[] = [
           parLevel: i.parLevel,
           reorderPoint: i.reorderPoint,
           reorderQty: i.reorderQty,
-          lastCost: money(i.lastCostCents),
-          avgCost: money(i.avgCostCents),
+          lastCost: unitMoney(i.lastCostCents),
+          avgCost: unitMoney(i.avgCostCents),
           onHandValue: money(Math.round(i.onHand * i.avgCostCents)),
           supplier: i.supplier?.name ?? "",
         })),
@@ -517,7 +543,7 @@ export const EXPORTS: ExportDef[] = [
           theoretical: l.theoretical.toFixed(3),
           actual: l.actual.toFixed(3),
           variance: l.variance.toFixed(3),
-          variancePct: l.pct.toFixed(2),
+          variancePct: l.pct === null ? "" : l.pct.toFixed(2),
           varianceCost: money(l.varianceCostCents),
         })),
       };
@@ -554,7 +580,7 @@ export const EXPORTS: ExportDef[] = [
             ingredient: ri.ingredient.name,
             qty: ri.qty,
             unit: ri.unit,
-            ingredientAvgCost: money(ri.ingredient.avgCostCents),
+            ingredientAvgCost: unitMoney(ri.ingredient.avgCostCents),
           }));
         }),
       };
@@ -663,12 +689,12 @@ export const EXPORTS: ExportDef[] = [
               inv.supplier.name,
               `${inv.invoiceNumber ?? ""} · 1/${d.shared.shareDiv}`,
               "",
-              Math.round(inv.totalCents / d.shared.shareDiv),
+              inv.shareCents,
             ),
           ),
           ...d.expenses.map((e) =>
             row(
-              "Operating expenses",
+              "Expenses logged",
               e.businessDate,
               EXPENSE_LABEL.get(e.category) ?? e.category,
               e.vendor?.name ?? "",
@@ -679,7 +705,7 @@ export const EXPORTS: ExportDef[] = [
           ...d.labor.map((l) =>
             row(
               "Labor (worked inside the event's dates)",
-              l.start,
+              businessDayFromIso(l.day),
               l.employee,
               l.actual ? "clocked" : "scheduled",
               (l.minutes / 60).toFixed(2),

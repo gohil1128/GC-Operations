@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/scope";
 import { writeAudit } from "@/lib/audit";
-import { toCents } from "@/lib/money";
+import { lineTotalCents as lineTotal, toCents, toUnitCents } from "@/lib/money";
 import { validateImageDataUrl } from "./attachments";
 import { avgCostAfterReversal, newAvgCostCents } from "@/modules/inventory/costing";
 import { createInvoiceSchema, updateInvoiceTotalsSchema, addInvoiceItemSchema } from "./schemas";
@@ -17,11 +17,11 @@ async function recomputeInvoiceTotals(tx: any, invoiceId: string) {
   const items = await tx.invoiceItem.findMany({ where: { invoiceId } });
   const inv = await tx.invoice.findUnique({ where: { id: invoiceId } });
   if (!inv) return;
-  // Line items take over the subtotal when present; a totals-only invoice
-  // (no items) keeps its manually entered subtotal.
+  // Line items take over the subtotal when present; without any, the amount
+  // that was typed stands (or stands again, once the last line is removed).
   const subtotal = items.length > 0
     ? items.reduce((a: number, it: any) => a + it.lineTotalCents, 0)
-    : inv.subtotalCents;
+    : inv.manualSubtotalCents ?? inv.subtotalCents;
   const total = subtotal + inv.gstCents + inv.pstCents + inv.shippingCents - inv.rebateCents;
   await tx.invoice.update({
     where: { id: invoiceId },
@@ -60,6 +60,11 @@ export async function createInvoiceAction(formData: FormData) {
   // The supplier is written straight onto the invoice; an unowned id files this
   // business's bill against another one's supplier record.
   const supplierId = await requiredOwnedId("supplier", scope.businessId, parsed.supplierId);
+  // Only this supplier's own order can be billed on this invoice.
+  const po = parsed.poId
+    ? await prisma.purchaseOrder.findFirst({ where: { id: parsed.poId, locationId: scope.locationId, supplierId }, include: { items: true } })
+    : null;
+  if (parsed.poId && !po) throw new Error("That purchase order belongs to another supplier. Pick it again.");
   const subtotalCents = toCents(parsed.subtotalDollars);
   const gstCents = toCents(parsed.gstDollars);
   const pstCents = toCents(parsed.pstDollars);
@@ -73,7 +78,7 @@ export async function createInvoiceAction(formData: FormData) {
       data: {
         locationId: scope.locationId,
         supplierId,
-        poId: parsed.poId || null,
+        poId: po?.id ?? null,
         eventId,
         appliesToAllEvents,
         category: parsed.category?.trim() || null,
@@ -83,6 +88,7 @@ export async function createInvoiceAction(formData: FormData) {
         internalMemo: parsed.internalMemo || null,
         imageDataUrl,
         subtotalCents,
+        manualSubtotalCents: subtotalCents,
         gstCents,
         pstCents,
         totalCents: subtotalCents + gstCents + pstCents,
@@ -91,26 +97,20 @@ export async function createInvoiceAction(formData: FormData) {
     });
 
     // Clone PO items if creating from PO
-    if (parsed.poId) {
-      const po = await tx.purchaseOrder.findFirst({
-        where: { id: parsed.poId, locationId: scope.locationId },
-        include: { items: true },
-      });
-      if (po) {
-        for (const it of po.items) {
-          await tx.invoiceItem.create({
-            data: {
-              invoiceId: inv.id,
-              ingredientId: it.ingredientId,
-              qty: it.qtyOrdered,
-              unit: it.unit,
-              unitCostCents: it.unitCostCents,
-              lineTotalCents: it.lineTotalCents,
-            },
-          });
-        }
-        await recomputeInvoiceTotals(tx, inv.id);
+    if (po) {
+      for (const it of po.items) {
+        await tx.invoiceItem.create({
+          data: {
+            invoiceId: inv.id,
+            ingredientId: it.ingredientId,
+            qty: it.qtyOrdered,
+            unit: it.unit,
+            unitCostCents: it.unitCostCents,
+            lineTotalCents: it.lineTotalCents,
+          },
+        });
       }
+      await recomputeInvoiceTotals(tx, inv.id);
     }
     return inv;
   });
@@ -145,15 +145,7 @@ export async function updateInvoiceAction(
     pstDollars: formData.get("pstDollars"),
     shippingDollars: formData.get("shippingDollars"),
     rebateDollars: formData.get("rebateDollars"),
-    eventId: formData.get("eventId") || null,
-    category: formData.get("category") || null,
   });
-  const appliesToAllEvents = parsed.eventId === "all";
-  const eventId = parsed.eventId && parsed.eventId !== "none" && !appliesToAllEvents ? parsed.eventId : null;
-  if (eventId) {
-    const ev = await prisma.event.findFirst({ where: { id: eventId, businessId: scope.businessId } });
-    if (!ev) return { error: "That event is no longer there — reload the page." };
-  }
 
   const inv = await prisma.invoice.findFirst({ where: { id, locationId: scope.locationId } });
   if (!inv) return { error: "That invoice is no longer there — reload the page." };
@@ -189,11 +181,10 @@ export async function updateInvoiceAction(
         invoiceDate: new Date(parsed.invoiceDate),
         dateReceived: new Date(parsed.dateReceived),
         internalMemo: parsed.internalMemo || null,
-        eventId,
-        appliesToAllEvents,
-        category: parsed.category?.trim() || null,
-        // Manual subtotal — recompute overrides it whenever line items exist.
-        subtotalCents: toCents(parsed.subtotalDollars),
+        // The event and the category are NOT written here. They save on their
+        // own the moment they are picked, and this form does not send them —
+        // writing them anyway wiped both off the invoice on every update.
+        ...(items.length === 0 ? { subtotalCents: toCents(parsed.subtotalDollars), manualSubtotalCents: toCents(parsed.subtotalDollars) } : {}),
         gstCents: toCents(parsed.gstDollars),
         pstCents: toCents(parsed.pstDollars),
         shippingCents: toCents(parsed.shippingDollars),
@@ -220,11 +211,15 @@ export async function addInvoiceItemAction(invoiceId: string, payload: unknown) 
   const ing = await prisma.ingredient.findFirst({ where: { id: parsed.ingredientId, businessId: scope.businessId } });
   if (!ing) throw new Error("Ingredient not found");
 
-  const unitCostCents = toCents(parsed.unitCostDollars);
-  const lineTotalCents = Math.round(parsed.qty * unitCostCents);
+  const unitCostCents = toUnitCents(parsed.unitCostDollars);
+  const lineTotalCents = lineTotal(parsed.qty, unitCostCents);
 
   await prisma.$transaction(async (tx) => {
-    await tx.invoiceItem.create({
+    // The first line takes over from the typed amount: remember what it was.
+    if (inv.manualSubtotalCents === null && (await tx.invoiceItem.count({ where: { invoiceId } })) === 0) {
+      await tx.invoice.update({ where: { id: invoiceId }, data: { manualSubtotalCents: inv.subtotalCents } });
+    }
+    const line = await tx.invoiceItem.create({
       data: {
         invoiceId,
         ingredientId: ing.id,
@@ -245,6 +240,9 @@ export async function addInvoiceItemAction(invoiceId: string, payload: unknown) 
         unitCostCents,
         sourceType: "INVOICE",
         sourceId: invoiceId,
+        sourceItemId: line.id,
+        prevAvgCostCents: ing.avgCostCents,
+        prevLastCostCents: ing.lastCostCents,
       },
     });
     const newAvg = newAvgCostCents({
@@ -275,39 +273,49 @@ export async function addInvoiceItemAction(invoiceId: string, payload: unknown) 
   A line only added stock if it was received through this invoice (a PURCHASE
   movement against it). Lines copied in from a purchase order were received
   through the PO, so deleting such an invoice used to subtract stock that it
-  never added. The amount taken back is what this invoice actually received
-  for the ingredient, net of earlier reversals, and the weighted average is
-  backed out with it.
+  never added. The amount taken back is what this line actually received, and the
+  costs go back with it: the weighted average is backed out, and the last cost
+  returns to the purchase before this one. (Receipts from before lines were
+  recorded on them are matched by invoice and ingredient, as they used to be.)
 */
 async function reverseReceipt(
   tx: Prisma.TransactionClient,
-  args: { locationId: string; invoiceId: string; item: { ingredientId: string; qty: number; unit: string; unitCostCents: number }; sourceType: string; note: string },
+  args: { locationId: string; invoiceId: string; item: { id: string; ingredientId: string; qty: number; unit: string; unitCostCents: number }; sourceType: string; note: string },
 ) {
   const { locationId, invoiceId, item } = args;
   const moves = await tx.inventoryMovement.findMany({
     where: { locationId, sourceId: invoiceId, ingredientId: item.ingredientId, sourceType: { in: ["INVOICE", "INVOICE_REVERSAL", "INVOICE_DELETE"] } },
-    select: { qty: true },
+    select: { id: true, qty: true, sourceItemId: true, prevAvgCostCents: true, prevLastCostCents: true, sourceType: true },
   });
-  const received = moves.reduce((a, m) => a + m.qty, 0);
+  const own = moves.filter((m) => m.sourceItemId === item.id);
+  const relevant = own.length ? own : moves.filter((m) => m.sourceItemId === null);
+  const received = relevant.reduce((a, m) => a + m.qty, 0);
+  const receipt = own.find((m) => m.sourceType === "INVOICE");
   const qty = Math.min(item.qty, Math.max(0, received));
   if (qty <= 0) return;
   const ing = await tx.ingredient.findUniqueOrThrow({ where: { id: item.ingredientId }, select: { onHand: true, avgCostCents: true } });
+  // Only the newest purchase set the last cost, so only undoing that one moves it.
+  const newest = receipt && (await tx.inventoryMovement.findFirst({
+    where: { ingredientId: item.ingredientId, type: "PURCHASE" }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], select: { id: true },
+  }));
+  const restoreLast = receipt && newest?.id === receipt.id ? receipt.prevLastCostCents : null;
   await tx.inventoryMovement.create({
     data: {
       locationId, ingredientId: item.ingredientId, type: "ADJUSTMENT", qty: -qty, unit: item.unit,
-      unitCostCents: item.unitCostCents, sourceType: args.sourceType, sourceId: invoiceId, note: args.note,
+      unitCostCents: item.unitCostCents, sourceType: args.sourceType, sourceId: invoiceId, sourceItemId: receipt ? item.id : null, note: args.note,
     },
   });
   await tx.ingredient.update({
     where: { id: item.ingredientId },
     data: {
       onHand: { decrement: qty },
-      avgCostCents: avgCostAfterReversal({ currentOnHand: ing.onHand, currentAvgCostCents: ing.avgCostCents, removedQty: qty, removedUnitCostCents: item.unitCostCents }),
+      avgCostCents: avgCostAfterReversal({ currentOnHand: ing.onHand, currentAvgCostCents: ing.avgCostCents, removedQty: qty, removedUnitCostCents: item.unitCostCents, previousAvgCostCents: receipt?.prevAvgCostCents }),
+      ...(restoreLast !== null && restoreLast !== undefined ? { lastCostCents: restoreLast } : {}),
     },
   });
 }
 
-export async function removeInvoiceItemAction(invoiceId: string, itemId: string) {
+export async function removeInvoiceItemAction(invoiceId: string, itemId: string): Promise<{ ok: true } | { error: string }> {
   await requireCan("purchasing");
   const scope = await getScope();
   const inv = await prisma.invoice.findFirst({ where: { id: invoiceId, locationId: scope.locationId } });
@@ -316,6 +324,13 @@ export async function removeInvoiceItemAction(invoiceId: string, itemId: string)
 
   const item = await prisma.invoiceItem.findFirst({ where: { id: itemId, invoiceId }, include: { ingredient: true } });
   if (!item) throw new Error("Item not found");
+
+  const rest = await prisma.invoiceItem.findMany({ where: { invoiceId, id: { not: itemId } }, select: { lineTotalCents: true } });
+  const refusal = impossibleInvoiceReason({
+    ...inv,
+    subtotalCents: rest.length ? rest.reduce((a, l) => a + l.lineTotalCents, 0) : inv.manualSubtotalCents ?? inv.subtotalCents,
+  });
+  if (refusal) return { error: refusal };
 
   await prisma.$transaction(async (tx) => {
     await reverseReceipt(tx, {
@@ -329,6 +344,7 @@ export async function removeInvoiceItemAction(invoiceId: string, itemId: string)
   await writeAudit({ businessId: scope.businessId, userId: scope.userId, action: "invoice.item.remove", entityType: "Invoice", entityId: invoiceId, diff: { ingredient: item.ingredient.name } });
   revalidatePath(`/purchasing/invoices/${invoiceId}`);
   revalidatePath("/inventory");
+  return { ok: true };
 }
 
 // Lightweight event tag for an existing invoice — works even on closed

@@ -21,7 +21,7 @@ type Db = PrismaClient | Prisma.TransactionClient;
 */
 export async function applySquareToClose(
   db: Db,
-  args: { locationId: string; businessDate: Date; netCents: number; cardCents: number },
+  args: { locationId: string; businessDate: Date; netCents: number; /** Null when card takings are not known (a file without a Card row, a day typed by hand): the close keeps its own. */ cardCents: number | null },
 ): Promise<boolean> {
   const { locationId, businessDate, netCents, cardCents } = args;
   const close = await db.cashClose.findFirst({ where: { locationId, businessDate } });
@@ -36,7 +36,7 @@ export async function applySquareToClose(
   const depositCents = deposits.reduce((a, d) => a + d.amountCents, 0);
   const paidOutCents = payouts.reduce((a, p) => a + p.amountCents, 0);
   const expectedCents = netCents;
-  const creditCents = cardCents > 0 ? cardCents : close.creditCents;
+  const creditCents = cardCents ?? close.creditCents;
   const overShortCents = overShortCentsFor({
     cashCents: close.cashCents,
     creditCents,
@@ -48,7 +48,7 @@ export async function applySquareToClose(
   });
   await db.cashClose.update({
     where: { id: close.id },
-    data: { creditCents, depositCents, paidOutCents, expectedCents, overShortCents },
+    data: { creditCents, closingCents: close.cashCents + creditCents, depositCents, paidOutCents, expectedCents, overShortCents },
   });
   return true;
 }

@@ -1,12 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { lastNDays, businessDayFromIso } from "@/lib/date";
+import { locationTimezone } from "@/lib/location-tz";
 
-export async function listCashCloses(locationId: string, days = 30, eventId?: string | null) {
-  const { from, to } = lastNDays(days);
+/** `days` null reads every close there is, for exports: a total must not quietly stop a year back. */
+export async function listCashCloses(locationId: string, days: number | null = 30, eventId?: string | null) {
+  const window = days === null ? null : lastNDays(days, await locationTimezone(locationId));
   return prisma.cashClose.findMany({
     where: {
       locationId,
-      businessDate: { gte: from, lte: to },
+      ...(window ? { businessDate: { gte: window.from, lte: window.to } } : {}),
       ...(eventId ? { eventId } : {}),
     },
     include: {
@@ -52,11 +54,11 @@ export async function listDepositsForDate(locationId: string, isoDate: string) {
  * The total beside the list does NOT come from here: getCashPosition sums it in
  * the database, so capping the list cannot make the figure wrong.
  */
-export async function listPayouts(locationId: string, limit = 50) {
+export async function listPayouts(locationId: string, limit: number | null = 50) {
   return prisma.cashPayout.findMany({
     where: { locationId },
     orderBy: [{ businessDate: "desc" }, { createdAt: "asc" }],
-    take: limit,
+    ...(limit === null ? {} : { take: limit }),
   });
 }
 
@@ -107,7 +109,7 @@ export async function getCashPosition(locationId: string) {
   */
   const countedWhere = { locationId, cashCents: { gt: 0 } };
 
-  const [counted, everything, paidOut, byKind, newest, oldest] = await Promise.all([
+  const [counted, everything, banked, paidOut, byKind, newest, oldest] = await Promise.all([
     prisma.cashClose.aggregate({
       where: countedWhere,
       _sum: { cashCents: true, openingCents: true },
@@ -115,9 +117,12 @@ export async function getCashPosition(locationId: string) {
     }),
     prisma.cashClose.aggregate({
       where: { locationId },
-      _sum: { depositCents: true, overShortCents: true },
+      _sum: { overShortCents: true },
       _count: true,
     }),
+    // From the deposits themselves, like the payouts: money banked on a day
+    // nobody closed is still banked.
+    prisma.deposit.aggregate({ where: { locationId }, _sum: { amountCents: true } }),
     prisma.cashPayout.aggregate({
       where: { locationId },
       _sum: { amountCents: true },
@@ -165,7 +170,7 @@ export async function getCashPosition(locationId: string) {
     // the figure above — but it is real cash in the box, so it is named.
     floatCents: newest?.openingCents ?? 0,
     safeCents: newest?.safeCountCents ?? 0,
-    bankedCents: everything._sum.depositCents ?? 0,
+    bankedCents: banked._sum.amountCents ?? 0,
     paidOutCents: paidOut._sum.amountCents ?? 0,
     payoutCount: paidOut._count,
     paidOutByKind: byKind
@@ -202,7 +207,7 @@ export async function getCashPosition(locationId: string) {
   business that does not trade every day — which is this one.
 */
 export async function findUncountedDrawers(locationId: string, days = 30) {
-  const { from, to } = lastNDays(days);
+  const { from, to } = lastNDays(days, await locationTimezone(locationId));
   const range = { gte: from, lte: to };
 
   const [sold, closed] = await Promise.all([

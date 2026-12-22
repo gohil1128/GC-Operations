@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeCategory } from "@/modules/items/categories";
+import { itemCategories } from "@/modules/items/item-category";
 
 export async function getTopItems(params: {
   locationId: string;
@@ -13,39 +14,16 @@ export async function getTopItems(params: {
     businessDate: { gte: params.from, lte: params.to },
     ...(params.eventId ? { eventId: params.eventId } : {}),
   };
-  const rows = await prisma.salesItem.findMany({
-    where,
-    select: {
-      itemName: true,
-      category: true,
-      qty: true,
-      netSalesCents: true,
-      txCount: true,
-    },
-  });
+  const [groups, categories] = await Promise.all([
+    prisma.salesItem.groupBy({ by: ["itemName"], where, _sum: { qty: true, netSalesCents: true, txCount: true } }),
+    itemCategories(params.locationId),
+  ]);
+  const rows = groups.map((g) => ({
+    itemName: g.itemName, category: categories.get(g.itemName) ?? null,
+    qty: g._sum.qty ?? 0, netSalesCents: g._sum.netSalesCents ?? 0, txCount: g._sum.txCount ?? 0,
+  }));
 
-  const byItem = new Map<
-    string,
-    { itemName: string; category: string | null; qty: number; netSalesCents: number; txCount: number }
-  >();
-  for (const r of rows) {
-    const existing = byItem.get(r.itemName);
-    if (existing) {
-      existing.qty += r.qty;
-      existing.netSalesCents += r.netSalesCents;
-      existing.txCount += r.txCount;
-    } else {
-      byItem.set(r.itemName, {
-        itemName: r.itemName,
-        category: r.category,
-        qty: r.qty,
-        netSalesCents: r.netSalesCents,
-        txCount: r.txCount,
-      });
-    }
-  }
-
-  const items = [...byItem.values()].sort((a, b) => b.netSalesCents - a.netSalesCents);
+  const items = [...rows].sort((a, b) => b.netSalesCents - a.netSalesCents);
   const totalCents = items.reduce((a, i) => a + i.netSalesCents, 0);
   const totalQty = items.reduce((a, i) => a + i.qty, 0);
 

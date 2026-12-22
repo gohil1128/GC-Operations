@@ -14,7 +14,7 @@ import { TableOnDesktop, MobileList, MobileRow, MobileField, MobileEmpty } from 
 import { can } from "@/lib/permissions";
 import { DeleteCloseRowButton } from "./_components/delete-close-button";
 import { formatMoney } from "@/lib/money";
-import { fmtDate } from "@/lib/date";
+import { fmtBusinessDate as fmtDate } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
@@ -72,26 +72,21 @@ export default async function CashPage() {
           <StatTile label="Cash in hand" value={formatMoney(position.inHandCents)} />
           <StatTile label="Paid out" value={formatMoney(position.paidOutCents)} />
           <StatTile label="Banked" value={formatMoney(position.bankedCents)} />
-          <StatTile label="Net over / short" value={formatMoney(position.overShortCents, { signed: true })} />
+          <StatTile label="Net over / short" value={<span className={position.overShortCents < 0 ? "text-destructive" : position.overShortCents > 0 ? "text-success" : undefined}>{formatMoney(position.overShortCents, { signed: true })}</span>} />
         </StatTileRow>
 
         {position.countedTills > 0 ? (
           <p className="text-xs text-muted-foreground">
-            Cash in hand adds up every counted till across{" "}
+            Cash in hand is{" "}
             <span className="text-foreground">
-              {position.countedTills} event{position.countedTills === 1 ? "" : "s"}
+              {position.countedTills} counted till{position.countedTills === 1 ? "" : "s"}
             </span>
-            {position.firstCountedDate && (
-              <> since <span className="text-foreground">{fmtDate(position.firstCountedDate)}</span></>
-            )}
-            , each one less the float put in to make change. Banked cash and payouts are already
-            out of it — both left the till before it was counted, so taking them off again would
-            deduct the same money twice.
+            {position.firstCountedDate && <> since {fmtDate(position.firstCountedDate)}</>}, less the float in each.
+            Money banked or paid out had already left the till, so it is not in this figure.
             {position.floatCents > 0 && (
               <>
                 {" "}
-                The <span className="text-foreground">{formatMoney(position.floatCents)}</span>{" "}
-                float is on top of this, as working change rather than takings.
+                The latest float, <span className="text-foreground">{formatMoney(position.floatCents)}</span>, is on top.
               </>
             )}
             {position.safeCents > 0 && (
@@ -100,8 +95,7 @@ export default async function CashPage() {
                 A further <span className="text-foreground">{formatMoney(position.safeCents)}</span>{" "}
                 was counted in the safe at the last close.
               </>
-            )}{" "}
-            Paid out, banked and over/short cover every event too.
+            )}
           </p>
         ) : position.closes > 0 ? (
           <p className="text-xs text-muted-foreground">
@@ -198,7 +192,7 @@ export default async function CashPage() {
           </Table>
         </TableOnDesktop>
 
-        <MobileList>
+        <MobileList className="bento overflow-hidden">
           {closes.map((c) => {
             const flagged = Math.abs(c.overShortCents) > 2000;
             const dateStr = c.businessDate.toISOString().slice(0, 10);

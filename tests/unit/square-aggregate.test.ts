@@ -219,3 +219,23 @@ describe("premix after a price change", () => {
     expect(d.items.has(CUSTOM_AMOUNT)).toBe(true);
   });
 });
+
+describe("the sales log", () => {
+  it("keeps each line with the moment it sold, and refunds as negatives", () => {
+    const o = order({
+      id: "ord-1", closed_at: "2026-10-04T18:23:45.123Z",
+      line_items: [
+        { name: "Masala Chai", quantity: "2", total_money: $(1130), total_tax_money: $(130) },
+        { name: "Original Masala", quantity: "1", base_price_money: $(1799), total_money: $(1889), total_tax_money: $(90) },
+      ],
+      returns: [{ return_line_items: [{ name: "Masala Chai", quantity: "1", total_money: $(565), total_tax_money: $(65) }] }],
+    });
+    const d = aggregateOrders([o], TZ, "CAD").days.get("2026-10-04")!;
+    expect(d.lines.map((l) => [l.lineKey, l.itemName, l.qty, l.netCents])).toEqual([
+      ["0", "Masala Chai", 2, 1000], ["1", "Premix · Original Masala", 1, 1799], ["r0.0", "Masala Chai", -1, -500],
+    ]);
+    expect(d.lines[0].soldAt.toISOString()).toBe("2026-10-04T18:23:45.123Z");
+    // The log adds up to the day it explains.
+    expect(d.lines.reduce((a, l) => a + l.netCents, 0)).toBe(d.netCents);
+  });
+});

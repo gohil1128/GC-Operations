@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { lastNDays, startOfDay, addDays } from "@/lib/date";
+import { lastNDays, businessDaysWindow, businessDayFromIso } from "@/lib/date";
+import { locationTimezone } from "@/lib/location-tz";
 
 export async function listEmployees(businessId: string) {
   return prisma.employee.findMany({ where: { businessId }, orderBy: { name: "asc" } });
@@ -14,10 +15,12 @@ export async function listShifts(locationId: string, from: Date, to: Date) {
 }
 
 export async function getLaborReport(locationId: string, days: number) {
-  const { from, to } = lastNDays(days);
+  const tz = await locationTimezone(locationId);
+  const { from, to } = lastNDays(days, tz);
+  const at = businessDaysWindow(from, to, tz);
   const [shifts, sales] = await Promise.all([
     prisma.shift.findMany({
-      where: { locationId, start: { gte: from, lte: to } },
+      where: { locationId, start: { gte: at.start, lte: at.end } },
       include: { employee: true, timeEntry: true },
     }),
     prisma.dailySales.findMany({ where: { locationId, businessDate: { gte: from, lte: to } } }),
@@ -34,6 +37,7 @@ export async function getLaborReport(locationId: string, days: number) {
   const byEmployee = new Map<string, { name: string; position: string; rate: number; scheduledMin: number; actualMin: number; trackedMin: number; hasActual: boolean; costCents: number }>();
   let totalScheduled = 0;
   let totalActual = 0;
+  let tracked = 0;
   let totalCostCents = 0;
 
   for (const s of shifts) {
@@ -43,7 +47,7 @@ export async function getLaborReport(locationId: string, days: number) {
     e.scheduledMin += s.scheduledMinutes;
     const recorded = s.timeEntry?.actualMinutes;
     const actualMin = recorded ?? 0;
-    if (recorded != null) { e.hasActual = true; e.trackedMin += s.scheduledMinutes; }
+    if (recorded != null) { e.hasActual = true; e.trackedMin += s.scheduledMinutes; tracked += s.scheduledMinutes; }
     e.actualMin += actualMin;
     const cost = Math.round(((recorded ?? s.scheduledMinutes) / 60) * (s.hourlyRateCents ?? s.employee.hourlyRateCents));
     e.costCents += cost;
@@ -56,16 +60,19 @@ export async function getLaborReport(locationId: string, days: number) {
     period: { from, to, days },
     netSalesCents,
     totalScheduledHours: totalScheduled / 60,
-    totalActualHours: totalActual / 60,
+    /** Null when nobody clocked in: unrecorded, not zero. */
+    totalActualHours: tracked > 0 ? totalActual / 60 : null,
+    /** Scheduled hours of the shifts that were clocked, to compare with. */
+    trackedHours: tracked / 60,
     totalCostCents,
-    laborPct: netSalesCents === 0 ? 0 : (totalCostCents / netSalesCents) * 100,
+    laborPct: netSalesCents > 0 ? (totalCostCents / netSalesCents) * 100 : null,
     byEmployee: Array.from(byEmployee.values()).sort((a, b) => b.costCents - a.costCents),
   };
 }
 
-export function getWeekStart(d: Date): Date {
-  const x = startOfDay(d);
-  const day = x.getDay(); // 0 Sun
-  const diff = day === 0 ? -6 : 1 - day; // start Monday
-  return addDays(x, diff);
+/** The Monday of the week a business day falls in. */
+export function getWeekStart(isoDay: string): Date {
+  const d = businessDayFromIso(isoDay);
+  const day = d.getUTCDay(); // 0 Sun
+  return new Date(d.getTime() + (day === 0 ? -6 : 1 - day) * 86_400_000);
 }

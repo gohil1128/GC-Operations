@@ -147,6 +147,7 @@ model Location {
   invoices          Invoice[]
   expenses          Expense[]
   salesItems        SalesItem[]
+  saleLines         SaleLine[]
   capitalAssets     CapitalAsset[]
   mailConnections   MailConnection[]
   squareConnections SquareConnection[]
@@ -264,8 +265,10 @@ model Ingredient {
   reorderPoint  Float    @default(0)
   reorderQty    Float    @default(0)
   onHand        Float    @default(0)
-  lastCostCents Int      @default(0)
-  avgCostCents  Int      @default(0)
+  // Cents, with fractions: a gram of tea costs well under a cent. Only line
+  // totals and what is shown as money are rounded.
+  lastCostCents Float    @default(0)
+  avgCostCents  Float    @default(0)
   supplierId    String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -395,18 +398,24 @@ model InventoryCountLine {
 }
 
 model InventoryMovement {
-  id            String       @id @default(cuid())
-  locationId    String
-  ingredientId  String
-  type          MovementType
-  qty           Float // positive: in; negative: out
-  unit          String
-  unitCostCents Int          @default(0)
-  occurredAt    DateTime     @default(now())
-  sourceType    String? // 'PO' | 'SALE' | 'WASTE' | 'ADJUST' | 'COUNT'
-  sourceId      String?
-  note          String?
-  createdAt     DateTime     @default(now())
+  id                String       @id @default(cuid())
+  locationId        String
+  ingredientId      String
+  type              MovementType
+  qty               Float // positive: in; negative: out
+  unit              String
+  unitCostCents     Float        @default(0)
+  occurredAt        DateTime     @default(now())
+  sourceType        String? // 'PO' | 'SALE' | 'WASTE' | 'ADJUST' | 'COUNT'
+  sourceId          String?
+  // The invoice line this receipt came from, so removing a line takes back
+  // that line's stock and nobody else's.
+  sourceItemId      String?
+  // The ingredient's costs just before this receipt, to put back if it is undone.
+  prevAvgCostCents  Float?
+  prevLastCostCents Float?
+  note              String?
+  createdAt         DateTime     @default(now())
 
   location   Location   @relation(fields: [locationId], references: [id], onDelete: Cascade)
   ingredient Ingredient @relation(fields: [ingredientId], references: [id])
@@ -451,7 +460,7 @@ model PurchaseOrderItem {
   qtyOrdered     Float
   qtyReceived    Float  @default(0)
   unit           String
-  unitCostCents  Int
+  unitCostCents  Float
   lineTotalCents Int
 
   purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
@@ -650,6 +659,34 @@ model SalesItem {
   @@index([itemName])
 }
 
+// The sales log: one row per line on a Square order, with the moment it sold.
+// DailySales and SalesItem stay the totals every screen reads; this is the
+// record behind them. The event is deliberately not stored — it is the day's
+// tag (DailySales.eventId), which people change after the fact.
+model SaleLine {
+  id            String   @id @default(cuid())
+  locationId    String
+  // The business day the sale is filed under, same convention as DailySales.
+  businessDate  DateTime
+  // When Square recorded the sale (the order's closed_at): an exact instant.
+  soldAt        DateTime
+  orderId       String
+  // Position on the order: "0", "1"… or "r0.0" for a returned line.
+  lineKey       String
+  itemName      String
+  // Negative on a refund, like the money.
+  qty           Float
+  netSalesCents Int
+  taxCents      Int      @default(0)
+  // When this sale was first recorded in the app. Kept when a day is re-read.
+  recordedAt    DateTime @default(now())
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, orderId, lineKey])
+  @@index([locationId, businessDate, soldAt])
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 // Events (promo / pop-up tags for analysis filters)
 // ──────────────────────────────────────────────────────────────────────────────
@@ -729,53 +766,56 @@ model AuditLog {
 // ──────────────────────────────────────────────────────────────────────────────
 
 model Invoice {
-  id                 String    @id @default(cuid())
-  locationId         String
-  supplierId         String
-  poId               String?
-  eventId            String?
+  id                  String    @id @default(cuid())
+  locationId          String
+  supplierId          String
+  poId                String?
+  eventId             String?
   // Shared cost covering every event (bulk cups, tent, etc.). Mutually
   // exclusive with eventId. Split evenly across events in per-event P&L;
   // counted once in overall totals.
-  appliesToAllEvents Boolean   @default(false)
+  appliesToAllEvents  Boolean   @default(false)
   // What the bill was for (Ingredients & Supplies, Packaging, Equipment...).
   // Free-text so custom values already saved never get clobbered by preset
   // changes — see src/lib/gc-categories.ts INVOICE_CATEGORIES.
-  category           String?
-  invoiceNumber      String
-  invoiceDate        DateTime
-  dateReceived       DateTime
-  subtotalCents      Int       @default(0)
-  gstCents           Int       @default(0)
-  pstCents           Int       @default(0)
-  shippingCents      Int       @default(0)
-  rebateCents        Int       @default(0)
-  totalCents         Int       @default(0)
-  internalMemo       String?
+  category            String?
+  invoiceNumber       String
+  invoiceDate         DateTime
+  dateReceived        DateTime
+  subtotalCents       Int       @default(0)
+  // The typed amount, kept while line items stand in for it, so removing the
+  // last line brings the bill's own figure back.
+  manualSubtotalCents Int?
+  gstCents            Int       @default(0)
+  pstCents            Int       @default(0)
+  shippingCents       Int       @default(0)
+  rebateCents         Int       @default(0)
+  totalCents          Int       @default(0)
+  internalMemo        String?
   // Photo of the paper invoice, stored as a compressed JPEG data URL
   // (client-side downscaled; ~200-500 KB). Null when no photo attached.
-  imageDataUrl       String?
-  closedAt           DateTime?
-  createdById        String
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  imageDataUrl        String?
+  closedAt            DateTime?
+  createdById         String
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  location    Location       @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  supplier    Supplier       @relation(fields: [supplierId], references: [id])
-  po          PurchaseOrder? @relation(fields: [poId], references: [id])
-  event       Event?         @relation(fields: [eventId], references: [id])
-  createdBy   User           @relation(fields: [createdById], references: [id])
+  location    Location            @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  supplier    Supplier            @relation(fields: [supplierId], references: [id])
+  po          PurchaseOrder?      @relation(fields: [poId], references: [id])
+  event       Event?              @relation(fields: [eventId], references: [id])
+  createdBy   User                @relation(fields: [createdById], references: [id])
   items       InvoiceItem[]
   // Set when the invoice was logged from an email. A back-relation only: the
   // foreign key lives on MailMessage, so this adds no column to Invoice.
   mailMessage MailMessage?
+  // Pages beyond the first: every image or PDF attached after imageDataUrl.
+  attachments InvoiceAttachment[]
 
   @@unique([supplierId, invoiceNumber])
   @@index([locationId, invoiceDate])
   @@index([supplierId])
   @@index([eventId])
-  // Pages beyond the first: every image or PDF attached after imageDataUrl.
-  attachments        InvoiceAttachment[]
 }
 
 model InvoiceItem {
@@ -784,7 +824,7 @@ model InvoiceItem {
   ingredientId   String
   qty            Float
   unit           String
-  unitCostCents  Int
+  unitCostCents  Float
   lineTotalCents Int
 
   invoice    Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
@@ -1060,6 +1100,10 @@ model SquareConnection {
   // It only moves forward when a run finishes those days, so a run that runs
   // out of time is picked up by the next one rather than leaving a gap.
   syncedThroughDay  String
+  // The sales log (SaleLine) is complete from this day (YYYY-MM-DD) forward.
+  // Each sync walks it back towards the oldest sales day in the app. Null
+  // until the first run that keeps the log.
+  saleLogFromDay    String?
   // Set while a run is in progress, so two runs never write the same days.
   runningSince      DateTime?
   lastSyncAt        DateTime?
@@ -1068,10 +1112,10 @@ model SquareConnection {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  location    Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  connectedBy User     @relation(fields: [connectedById], references: [id])
-  runs              SquareSyncRun[]
+  business    Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location    Location        @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  connectedBy User            @relation(fields: [connectedById], references: [id])
+  runs        SquareSyncRun[]
 }
 
 // A further page attached to an invoice: the second and later photos or PDFs
